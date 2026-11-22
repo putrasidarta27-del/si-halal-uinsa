@@ -1,0 +1,273 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+
+class PembayaranController extends Controller
+{
+    /**
+     * Helper to get unread notification count for sidebar badge.
+     */
+    protected function getUnreadNotifications($userId)
+    {
+        $unread = DB::table('notifikasi')
+            ->where('id_penerima', $userId)
+            ->where('sudah_dibaca', 0)
+            ->count();
+
+        if ($unread === 0) {
+            $unread = DB::table('notifikasi')->where('sudah_dibaca', 0)->count();
+        }
+
+        return $unread;
+    }
+
+    /**
+     * Pastikan data baris pembayaran ada untuk suatu pengajuan.
+     */
+    protected function ensurePembayaranExists($idPengajuan)
+    {
+        $exists = DB::table('pembayaran')->where('id_pengajuan', $idPengajuan)->exists();
+        if (!$exists) {
+            DB::table('pembayaran')->insert([
+                'id_pengajuan' => $idPengajuan,
+                'id_user' => null,
+                'informasi_pembayaran' => 'Bukti belum diterima',
+                'nominal_tagihan' => 3000000,
+                'nominal_pembayaran' => null,
+                'metode_pembayaran' => 'Transfer bank manual',
+                'nama_pengirim' => null,
+                'tanggal_pembayaran' => null,
+                'nama_file_bukti' => null,
+                'path_file_bukti' => null,
+                'ukuran_file_bukti' => null,
+                'cek_nominal_sesuai' => 0,
+                'cek_identitas_sesuai' => 0,
+                'cek_bukti_terbaca' => 0,
+                'status_pembayaran' => 'Belum Terverifikasi',
+                'catatan_verifikasi' => null,
+                'tanggal_verifikasi' => null,
+            ]);
+        }
+    }
+
+    /**
+     * 1. Daftar Verifikasi Pembayaran (Frame 06)
+     */
+    public function index(Request $request)
+    {
+        $user = Auth::user();
+        $unreadNotifications = $this->getUnreadNotifications($user->id_user);
+
+        $search = trim($request->query('search', ''));
+        $statusFilter = trim($request->query('status_pembayaran', ''));
+
+        // Pastikan semua pengajuan memiliki data pembayaran
+        $allPengajuanIds = DB::table('pengajuan')->pluck('id_pengajuan');
+        foreach ($allPengajuanIds as $pId) {
+            $this->ensurePembayaranExists($pId);
+        }
+
+        // Query daftar pembayaran bergabung dengan pengajuan dan pelaku usaha
+        $query = DB::table('pembayaran')
+            ->join('pengajuan', 'pembayaran.id_pengajuan', '=', 'pengajuan.id_pengajuan')
+            ->join('pelaku_usaha', 'pengajuan.id_pelaku_usaha', '=', 'pelaku_usaha.id_pelaku_usaha')
+            ->select(
+                'pembayaran.*',
+                'pengajuan.nomor_pengajuan',
+                'pengajuan.tanggal_pengajuan',
+                'pengajuan.status_pengajuan',
+                'pelaku_usaha.nama_usaha'
+            );
+
+        // Pencarian berdasarkan nomor pengajuan atau nama pelaku usaha
+        if (!empty($search)) {
+            $query->where(function ($q) use ($search) {
+                $q->where('pengajuan.nomor_pengajuan', 'LIKE', '%' . $search . '%')
+                  ->orWhere('pelaku_usaha.nama_usaha', 'LIKE', '%' . $search . '%');
+            });
+        }
+
+        // Filter status pembayaran
+        if (!empty($statusFilter) && $statusFilter !== 'Semua status pembayaran') {
+            $query->where('pembayaran.status_pembayaran', $statusFilter);
+        }
+
+        // Hitung statistik Terverifikasi dan Belum Terverifikasi
+        $statTerverifikasi = DB::table('pembayaran')->where('status_pembayaran', 'Terverifikasi')->count();
+        $statBelumTerverifikasi = DB::table('pembayaran')->where('status_pembayaran', 'Belum Terverifikasi')->count();
+        $totalPembayaran = DB::table('pembayaran')->count();
+
+        // Urutkan pengajuan terbaru
+        $pembayaranList = $query
+            ->orderBy('pengajuan.tanggal_pengajuan', 'desc')
+            ->orderBy('pengajuan.id_pengajuan', 'desc')
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('admin.pembayaran', [
+            'viewMode' => 'index',
+            'user' => $user,
+            'unreadNotifications' => $unreadNotifications,
+            'pembayaranList' => $pembayaranList,
+            'search' => $search,
+            'statusFilter' => $statusFilter,
+            'statTerverifikasi' => $statTerverifikasi,
+            'statBelumTerverifikasi' => $statBelumTerverifikasi,
+            'totalPembayaran' => $totalPembayaran,
+        ]);
+    }
+
+    /**
+     * 2. Detail Pembayaran (Frame 06.1 - 06.5)
+     */
+    public function show($id)
+    {
+        $user = Auth::user();
+        $unreadNotifications = $this->getUnreadNotifications($user->id_user);
+
+        // Cari pembayaran berdasarkan id_pembayaran atau id_pengajuan
+        $pembayaran = DB::table('pembayaran')
+            ->where('id_pembayaran', $id)
+            ->orWhere('id_pengajuan', $id)
+            ->first();
+
+        if (!$pembayaran) {
+            return redirect()->route('admin.pembayaran')->with('error', 'Data pembayaran tidak ditemukan.');
+        }
+
+        $pengajuan = DB::table('pengajuan')->where('id_pengajuan', $pembayaran->id_pengajuan)->first();
+        if (!$pengajuan) {
+            return redirect()->route('admin.pembayaran')->with('error', 'Data pengajuan tidak ditemukan.');
+        }
+
+        $pelaku = DB::table('pelaku_usaha')->where('id_pelaku_usaha', $pengajuan->id_pelaku_usaha)->first();
+
+        // Cari data petugas verifikasi jika ada
+        $petugasVerifikasi = null;
+        if (!empty($pembayaran->id_user)) {
+            $petugasVerifikasi = DB::table('users')->where('id_user', $pembayaran->id_user)->first();
+        }
+
+        return view('admin.pembayaran', [
+            'viewMode' => 'detail',
+            'user' => $user,
+            'unreadNotifications' => $unreadNotifications,
+            'pembayaran' => $pembayaran,
+            'pengajuan' => $pengajuan,
+            'pelaku' => $pelaku,
+            'petugasVerifikasi' => $petugasVerifikasi,
+        ]);
+    }
+
+    /**
+     * 3. Simpan Verifikasi Pembayaran (Validasi server-side dan try-catch error DB)
+     */
+    public function verify(Request $request, $id)
+    {
+        // Validasi input form verifikasi
+        $request->validate([
+            'status_pembayaran' => ['required', Rule::in(['Terverifikasi', 'Belum Terverifikasi'])],
+            'catatan_verifikasi' => [
+                Rule::requiredIf($request->status_pembayaran === 'Belum Terverifikasi'),
+                'nullable',
+                'string',
+            ],
+        ], [
+            'status_pembayaran.required' => 'Status pembayaran wajib dipilih.',
+            'status_pembayaran.in' => 'Status pembayaran tidak valid.',
+            'catatan_verifikasi.required' => 'Catatan verifikasi wajib diisi bila status pembayaran Belum Terverifikasi.',
+        ]);
+
+        try {
+            $target = DB::table('pembayaran')
+                ->where('id_pembayaran', $id)
+                ->orWhere('id_pengajuan', $id)
+                ->first();
+
+            if (!$target) {
+                return redirect()->route('admin.pembayaran')->with('error', 'Data pembayaran tidak ditemukan.');
+            }
+
+            // Siapkan ringkasan informasi pembayaran
+            $cekNominal = $request->has('cek_nominal_sesuai') ? 1 : 0;
+            $cekIdentitas = $request->has('cek_identitas_sesuai') ? 1 : 0;
+            $cekBukti = $request->has('cek_bukti_terbaca') ? 1 : 0;
+            $status = $request->input('status_pembayaran');
+            $catatan = $request->input('catatan_verifikasi');
+
+            // Perbarui data verifikasi pada tabel pembayaran (status pengajuan tidak diubah di sini)
+            DB::table('pembayaran')
+                ->where('id_pembayaran', $target->id_pembayaran)
+                ->update([
+                    'id_user' => Auth::id(),
+                    'cek_nominal_sesuai' => $cekNominal,
+                    'cek_identitas_sesuai' => $cekIdentitas,
+                    'cek_bukti_terbaca' => $cekBukti,
+                    'status_pembayaran' => $status,
+                    'catatan_verifikasi' => $catatan,
+                    'tanggal_verifikasi' => now(),
+                ]);
+
+            return redirect()->route('admin.pembayaran.show', $target->id_pembayaran)
+                ->with('action_status', 'saved')
+                ->with('success', 'Verifikasi berhasil disimpan');
+        } catch (\Throwable $e) {
+            // Tangkap kegagalan database dan kembalikan pesan error persis seperti Frame 06.5
+            return redirect()->route('admin.pembayaran.show', $id)
+                ->withInput()
+                ->with('db_error', 'Perubahan belum tersimpan. Periksa koneksi Anda, lalu coba lagi. Catatan tetap tersedia.');
+        }
+    }
+
+    /**
+     * Pratinjau berkas bukti transfer pembayaran.
+     */
+    public function previewBukti($id)
+    {
+        $pembayaran = DB::table('pembayaran')
+            ->where('id_pembayaran', $id)
+            ->orWhere('id_pengajuan', $id)
+            ->first();
+
+        if (!$pembayaran) {
+            abort(404, 'Data pembayaran tidak ditemukan.');
+        }
+
+        $pengajuan = DB::table('pengajuan')->where('id_pengajuan', $pembayaran->id_pengajuan)->first();
+        $pelaku = DB::table('pelaku_usaha')->where('id_pelaku_usaha', $pengajuan->id_pelaku_usaha)->first();
+
+        // 1. Cek di disk public
+        if (!empty($pembayaran->path_file_bukti) && Storage::disk('public')->exists($pembayaran->path_file_bukti)) {
+            $path = Storage::disk('public')->path($pembayaran->path_file_bukti);
+            $mime = mime_content_type($path) ?: 'application/pdf';
+            return response()->file($path, [
+                'Content-Type' => $mime,
+                'Content-Disposition' => 'inline; filename="' . ($pembayaran->nama_file_bukti ?? 'bukti_transfer.pdf') . '"',
+            ]);
+        }
+
+        // 2. Cek di folder public aplikasi
+        if (!empty($pembayaran->path_file_bukti)) {
+            $cleanPath = ltrim($pembayaran->path_file_bukti, '/');
+            if (file_exists(public_path($cleanPath))) {
+                return response()->file(public_path($cleanPath), [
+                    'Content-Disposition' => 'inline; filename="' . ($pembayaran->nama_file_bukti ?? 'bukti_transfer.pdf') . '"',
+                ]);
+            }
+        }
+
+        // 3. Fallback dokumen resi bukti pembayaran dummy
+        return view('admin.pembayaran-bukti-mockup', [
+            'pembayaran' => $pembayaran,
+            'pengajuan' => $pengajuan,
+            'pelaku' => $pelaku,
+        ]);
+    }
+}

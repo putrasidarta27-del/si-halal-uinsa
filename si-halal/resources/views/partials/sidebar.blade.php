@@ -54,40 +54,55 @@
                     <span>Data Pengajuan</span>
                 </a>
             </li>
-            <li class="sidebar-nav-item">
-                <a href="#dokumen">
+            <li class="sidebar-nav-item {{ request()->routeIs('admin.dokumen*') ? 'active' : '' }}">
+                <a href="{{ route('admin.dokumen') }}">
+                    @if (request()->routeIs('admin.dokumen*'))
+                        <div class="active-indicator"></div>
+                    @endif
                     <span class="sidebar-nav-icon">
                         <img src="{{ asset('images/icon-folder.svg') }}" alt="Dokumen Pengajuan" width="19" height="19">
                     </span>
                     <span>Dokumen Pengajuan</span>
                 </a>
             </li>
-            <li class="sidebar-nav-item">
-                <a href="#pembayaran">
+            <li class="sidebar-nav-item {{ request()->routeIs('admin.pembayaran*') ? 'active' : '' }}">
+                <a href="{{ route('admin.pembayaran') }}">
+                    @if (request()->routeIs('admin.pembayaran*'))
+                        <div class="active-indicator"></div>
+                    @endif
                     <span class="sidebar-nav-icon">
                         <img src="{{ asset('images/icon-wallet.svg') }}" alt="Verifikasi Pembayaran" width="19" height="19">
                     </span>
                     <span>Verifikasi Pembayaran</span>
                 </a>
             </li>
-            <li class="sidebar-nav-item">
-                <a href="#penugasan">
+            <li class="sidebar-nav-item {{ request()->routeIs('admin.penugasan*') ? 'active' : '' }}">
+                <a href="{{ route('admin.penugasan') }}">
+                    @if (request()->routeIs('admin.penugasan*'))
+                        <div class="active-indicator"></div>
+                    @endif
                     <span class="sidebar-nav-icon">
                         <img src="{{ asset('images/icon-users.svg') }}" alt="Penugasan Auditor" width="19" height="19">
                     </span>
                     <span>Penugasan Auditor</span>
                 </a>
             </li>
-            <li class="sidebar-nav-item">
-                <a href="#monitoring">
+            <li class="sidebar-nav-item {{ request()->routeIs('admin.monitoring*') ? 'active' : '' }}">
+                <a href="{{ route('admin.monitoring') }}">
+                    @if (request()->routeIs('admin.monitoring*'))
+                        <div class="active-indicator"></div>
+                    @endif
                     <span class="sidebar-nav-icon">
                         <img src="{{ asset('images/icon-monitor.svg') }}" alt="Monitoring Pemeriksaan" width="19" height="19">
                     </span>
                     <span>Monitoring Pemeriksaan</span>
                 </a>
             </li>
-            <li class="sidebar-nav-item">
-                <a href="#riwayat">
+            <li class="sidebar-nav-item {{ request()->routeIs('admin.riwayat*') ? 'active' : '' }}">
+                <a href="{{ route('admin.riwayat') }}">
+                    @if (request()->routeIs('admin.riwayat*'))
+                        <div class="active-indicator"></div>
+                    @endif
                     <span class="sidebar-nav-icon">
                         <img src="{{ asset('images/icon-history.svg') }}" alt="Riwayat Revisi" width="19" height="19">
                     </span>
