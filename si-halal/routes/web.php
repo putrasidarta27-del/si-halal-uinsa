@@ -4,7 +4,10 @@ use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AuditorDashboardController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DokumenController;
+use App\Http\Controllers\DataAdministrasiController;
+use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\MonitoringController;
+use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\PembayaranController;
 use App\Http\Controllers\PenugasanController;
 use App\Http\Controllers\PengajuanController;
@@ -71,6 +74,24 @@ Route::middleware(['auth', 'role:Admin LPH'])->group(function () {
     // Fitur Riwayat Revisi
     Route::get('/admin/riwayat', [RiwayatRevisiController::class, 'index'])->name('admin.riwayat');
     Route::get('/admin/riwayat/{id}', [RiwayatRevisiController::class, 'show'])->name('admin.riwayat.show');
+
+    // Fitur Notifikasi
+    Route::get('/admin/notifikasi', [NotifikasiController::class, 'index'])->name('admin.notifikasi');
+    Route::get('/admin/notifikasi/{id}', [NotifikasiController::class, 'show'])->name('admin.notifikasi.show');
+    Route::post('/admin/notifikasi/{id}/baca', [NotifikasiController::class, 'tandaiDibaca'])->name('admin.notifikasi.baca');
+    Route::post('/admin/notifikasi/baca-semua', [NotifikasiController::class, 'tandaiSemuaDibaca'])->name('admin.notifikasi.baca-semua');
+
+    // Fitur Laporan Pemeriksaan
+    Route::get('/admin/laporan', [LaporanController::class, 'index'])->name('admin.laporan');
+    Route::get('/admin/laporan/{id}', [LaporanController::class, 'show'])->name('admin.laporan.show');
+
+    // Fitur Data Administrasi
+    Route::get('/admin/data-administrasi', [DataAdministrasiController::class, 'index'])->name('admin.administrasi');
+    Route::get('/admin/data-administrasi/tambah', [DataAdministrasiController::class, 'create'])->name('admin.administrasi.create');
+    Route::post('/admin/data-administrasi', [DataAdministrasiController::class, 'store'])->name('admin.administrasi.store');
+    Route::get('/admin/data-administrasi/{id}/edit', [DataAdministrasiController::class, 'edit'])->name('admin.administrasi.edit');
+    Route::put('/admin/data-administrasi/{id}', [DataAdministrasiController::class, 'update'])->name('admin.administrasi.update');
+    Route::get('/admin/data-administrasi/{id}', [DataAdministrasiController::class, 'show'])->name('admin.administrasi.show');
 });
 
 // Auditor Dashboard

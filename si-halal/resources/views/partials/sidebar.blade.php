@@ -109,27 +109,36 @@
                     <span>Riwayat Revisi</span>
                 </a>
             </li>
-            <li class="sidebar-nav-item">
-                <a href="#notifikasi">
+            <li class="sidebar-nav-item {{ request()->routeIs('admin.notifikasi*') ? 'active' : '' }}">
+                <a href="{{ route('admin.notifikasi') }}">
+                    @if (request()->routeIs('admin.notifikasi*'))
+                        <div class="active-indicator"></div>
+                    @endif
                     <span class="sidebar-nav-icon">
                         <img src="{{ asset('images/icon-bell.svg') }}" alt="Notifikasi" width="19" height="19">
                     </span>
                     <span>Notifikasi</span>
-                    @if(isset($unreadNotifications) && $unreadNotifications > 0)
+                    @if(isset($unreadNotifications) && $unreadNotifications !== null && $unreadNotifications !== '')
                         <span class="sidebar-nav-badge">{{ $unreadNotifications }}</span>
                     @endif
                 </a>
             </li>
-            <li class="sidebar-nav-item">
-                <a href="#laporan">
+            <li class="sidebar-nav-item {{ request()->routeIs('admin.laporan*') ? 'active' : '' }}">
+                <a href="{{ route('admin.laporan') }}">
+                    @if (request()->routeIs('admin.laporan*'))
+                        <div class="active-indicator"></div>
+                    @endif
                     <span class="sidebar-nav-icon">
                         <img src="{{ asset('images/icon-chart.svg') }}" alt="Laporan Pemeriksaan" width="19" height="19">
                     </span>
                     <span>Laporan Pemeriksaan</span>
                 </a>
             </li>
-            <li class="sidebar-nav-item">
-                <a href="#administrasi">
+            <li class="sidebar-nav-item {{ request()->routeIs('admin.administrasi*') ? 'active' : '' }}">
+                <a href="{{ route('admin.administrasi') }}">
+                    @if (request()->routeIs('admin.administrasi*'))
+                        <div class="active-indicator"></div>
+                    @endif
                     <span class="sidebar-nav-icon">
                         <img src="{{ asset('images/icon-settings.svg') }}" alt="Data Administrasi" width="19" height="19">
                     </span>
@@ -200,13 +209,16 @@
                     <span>Laporan Pemeriksaan</span>
                 </a>
             </li>
-            <li class="sidebar-nav-item">
-                <a href="#notifikasi">
+            <li class="sidebar-nav-item {{ request()->routeIs('admin.notifikasi*') ? 'active' : '' }}">
+                <a href="{{ route('admin.notifikasi') }}">
+                    @if (request()->routeIs('admin.notifikasi*'))
+                        <div class="active-indicator"></div>
+                    @endif
                     <span class="sidebar-nav-icon">
                         <img src="{{ asset('images/icon-bell.svg') }}" alt="Notifikasi" width="19" height="19">
                     </span>
                     <span>Notifikasi</span>
-                    @if(isset($unreadNotifications) && $unreadNotifications > 0)
+                    @if(isset($unreadNotifications) && $unreadNotifications !== null && $unreadNotifications !== '')
                         <span class="sidebar-nav-badge">{{ $unreadNotifications }}</span>
                     @endif
                 </a>
