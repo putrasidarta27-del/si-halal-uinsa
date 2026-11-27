@@ -183,7 +183,7 @@
                 </h3>
                 <p>Daftar pengajuan yang ditugaskan kepada Anda</p>
             </div>
-            <a href="#semua-penugasan" style="font-size: 11px; font-weight: 600; color: #2B6948; display: flex; align-items: center; gap: 6px;">
+            <a href="{{ route('auditor.penugasan') }}" style="font-size: 11px; font-weight: 600; color: #2B6948; display: flex; align-items: center; gap: 6px;">
                 <span>Lihat semua penugasan</span>
                 <img src="{{ asset('images/icon-chevron.svg') }}" alt="Next" width="12" height="12" style="transform: rotate(-90deg);">
             </a>
@@ -226,16 +226,16 @@
                             </td>
                             <td>
                                 @if ($item->status_pengajuan === 'Ditugaskan')
-                                    <button class="btn-action-secondary">Mulai Periksa</button>
+                                    <a href="{{ route('auditor.penugasan.show', $item->id_penugasan) }}" class="btn-action-secondary" style="text-decoration: none; display: inline-block;">Mulai Periksa</a>
                                 @elseif ($item->status_pengajuan === 'Sedang Diperiksa')
-                                    <button class="btn-action-secondary">Lanjutkan</button>
+                                    <a href="{{ route('auditor.pemeriksaan.show', $item->id_penugasan) }}" class="btn-action-secondary" style="text-decoration: none; display: inline-block;">Lanjutkan</a>
                                 @elseif ($item->status_pengajuan === 'Perlu Perbaikan')
-                                    <button class="btn-action-secondary">Periksa Ulang</button>
+                                    <a href="{{ route('auditor.ulang.show', $item->id_penugasan) }}" class="btn-action-secondary" style="text-decoration: none; display: inline-block;">Periksa Ulang</a>
                                 @else
-                                    <button class="btn-action-pill">
+                                    <a href="{{ route('auditor.penugasan.show', $item->id_penugasan) }}" class="btn-action-pill" style="text-decoration: none; display: inline-flex;">
                                         <img src="{{ asset('images/icon-detail.svg') }}" alt="Detail" width="14" height="14">
                                         <span>Detail</span>
-                                    </button>
+                                    </a>
                                 @endif
                             </td>
                         </tr>
@@ -318,9 +318,9 @@
                         </div>
                         <div>
                             @if ($task->status_pengajuan === 'Perlu Perbaikan')
-                                <button class="btn-action-primary">Periksa Ulang</button>
+                                <a href="{{ route('auditor.ulang.show', $task->id_penugasan) }}" class="btn-action-primary" style="text-decoration: none; display: inline-block;">Periksa Ulang</a>
                             @else
-                                <button class="btn-action-secondary">Mulai Periksa</button>
+                                <a href="{{ route('auditor.penugasan.show', $task->id_penugasan) }}" class="btn-action-secondary" style="text-decoration: none; display: inline-block;">Mulai Periksa</a>
                             @endif
                         </div>
                     </div>

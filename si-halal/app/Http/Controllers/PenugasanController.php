@@ -209,6 +209,7 @@ class PenugasanController extends Controller
         $auditors = DB::table('users')
             ->where('role', 'Auditor')
             ->where('status_aktif', 1)
+            ->where('status_verifikasi', 'Disetujui')
             ->get()
             ->map(function ($auditor) {
                 $bebanTugas = DB::table('penugasan')

@@ -445,7 +445,7 @@
                     <span>Semua status</span>
                     <img src="{{ asset('images/icon-chevron.svg') }}" alt="Filter" width="12" height="12">
                 </div>
-                <a href="#lihat-semua" style="font-size: 11px; font-weight: 600; color: #2B6948; display: flex; align-items: center; gap: 6px;">
+                <a href="{{ route('admin.pengajuan') }}" style="font-size: 11px; font-weight: 600; color: #2B6948; display: flex; align-items: center; gap: 6px;">
                     <span>Lihat semua</span>
                     <img src="{{ asset('images/icon-chevron.svg') }}" alt="Next" width="12" height="12" style="transform: rotate(-90deg);">
                 </a>
@@ -488,7 +488,7 @@
                                 </span>
                             </td>
                             <td>
-                                <a href="#detail-{{ $pengajuan->id_pengajuan }}" class="btn-action-pill">
+                                <a href="{{ route('admin.pengajuan.show', $pengajuan->id_pengajuan) }}" class="btn-action-pill">
                                     <img src="{{ asset('images/icon-detail.svg') }}" alt="Detail" width="14" height="14">
                                     <span>Detail</span>
                                 </a>

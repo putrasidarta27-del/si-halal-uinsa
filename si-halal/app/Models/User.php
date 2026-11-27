@@ -31,6 +31,7 @@ class User extends Authenticatable
         'keahlian',
         'ketersediaan',
         'status_aktif',
+        'status_verifikasi',
     ];
 
     /**

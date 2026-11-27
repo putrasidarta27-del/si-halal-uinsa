@@ -17,7 +17,7 @@ class RoleMiddleware
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
         if (!Auth::check()) {
-            return redirect()->route('login');
+            return redirect()->route('sesi.berakhir');
         }
 
         $user = Auth::user();

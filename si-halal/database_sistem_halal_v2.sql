@@ -44,6 +44,7 @@ CREATE TABLE users (
   keahlian              VARCHAR(100) NULL COMMENT 'khusus Auditor, mis. Teknologi pangan',
   ketersediaan          ENUM('Tersedia','Tidak Tersedia') NULL COMMENT 'khusus Auditor',
   status_aktif          TINYINT(1) NOT NULL DEFAULT 1,
+  status_verifikasi ENUM('Menunggu','Disetujui','Ditolak') NOT NULL DEFAULT 'Disetujui',
   created_at            TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 

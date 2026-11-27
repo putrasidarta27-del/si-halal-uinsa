@@ -1,7 +1,16 @@
 <?php
 
+use App\Http\Controllers\AdminAkunAuditorController;
 use App\Http\Controllers\AdminDashboardController;
+use App\Http\Controllers\AuditorCatatanController;
 use App\Http\Controllers\AuditorDashboardController;
+use App\Http\Controllers\AuditorDokumenRevisiController;
+use App\Http\Controllers\AuditorLaporanController;
+use App\Http\Controllers\AuditorNotifikasiController;
+use App\Http\Controllers\AuditorPemeriksaanUlangController;
+use App\Http\Controllers\AuditorPemeriksaanController;
+use App\Http\Controllers\AuditorPenugasanController;
+use App\Http\Controllers\AuditorRiwayatRevisiController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DokumenController;
 use App\Http\Controllers\DataAdministrasiController;
@@ -22,6 +31,11 @@ Route::get('/', function () {
 
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+
+Route::get('/daftar', [AuthController::class, 'showRegister'])->name('register');
+Route::post('/daftar', [AuthController::class, 'register'])->name('register.store');
+
+Route::get('/sesi-berakhir', [AuthController::class, 'sesiBerakhir'])->name('sesi.berakhir');
 
 // Authenticated routes
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
@@ -92,9 +106,56 @@ Route::middleware(['auth', 'role:Admin LPH'])->group(function () {
     Route::get('/admin/data-administrasi/{id}/edit', [DataAdministrasiController::class, 'edit'])->name('admin.administrasi.edit');
     Route::put('/admin/data-administrasi/{id}', [DataAdministrasiController::class, 'update'])->name('admin.administrasi.update');
     Route::get('/admin/data-administrasi/{id}', [DataAdministrasiController::class, 'show'])->name('admin.administrasi.show');
+
+    // Fitur Verifikasi Akun Auditor
+    Route::get('/admin/akun-auditor', [AdminAkunAuditorController::class, 'index'])->name('admin.akun');
+    Route::get('/admin/akun-auditor/{id}', [AdminAkunAuditorController::class, 'show'])->name('admin.akun.show');
+    Route::post('/admin/akun-auditor/{id}/setujui', [AdminAkunAuditorController::class, 'setujui'])->name('admin.akun.setujui');
+    Route::post('/admin/akun-auditor/{id}/tolak', [AdminAkunAuditorController::class, 'tolak'])->name('admin.akun.tolak');
 });
 
 // Auditor Dashboard
 Route::middleware(['auth', 'role:Auditor'])->group(function () {
     Route::get('/auditor/dashboard', [AuditorDashboardController::class, 'index'])->name('auditor.dashboard');
+
+    // Fitur Penugasan Saya
+    Route::get('/auditor/penugasan', [AuditorPenugasanController::class, 'index'])->name('auditor.penugasan');
+    Route::get('/auditor/penugasan/{id}', [AuditorPenugasanController::class, 'show'])->name('auditor.penugasan.show');
+
+    // Fitur Pemeriksaan Audit
+    Route::post('/auditor/pemeriksaan/mulai/{id}', [AuditorPemeriksaanController::class, 'start'])->name('auditor.pemeriksaan.mulai');
+    Route::get('/auditor/pemeriksaan/{id}', [AuditorPemeriksaanController::class, 'show'])->name('auditor.pemeriksaan.show');
+    Route::post('/auditor/pemeriksaan/{id}/simpan', [AuditorPemeriksaanController::class, 'saveDraft'])->name('auditor.pemeriksaan.simpan');
+    Route::post('/auditor/pemeriksaan/{id}/selesai', [AuditorPemeriksaanController::class, 'complete'])->name('auditor.pemeriksaan.selesai');
+
+    // Fitur Catatan Perbaikan
+    Route::get('/auditor/catatan/{id}', [AuditorCatatanController::class, 'show'])->name('auditor.catatan.show');
+    Route::post('/auditor/catatan/{id}', [AuditorCatatanController::class, 'store'])->name('auditor.catatan.store');
+
+    // Fitur Dokumen Revisi
+    Route::get('/auditor/dokumen-revisi', [AuditorDokumenRevisiController::class, 'index'])->name('auditor.revisi');
+    Route::get('/auditor/dokumen-revisi/{id}', [AuditorDokumenRevisiController::class, 'show'])->name('auditor.revisi.show');
+    Route::post('/auditor/dokumen-revisi/{id}', [AuditorDokumenRevisiController::class, 'store'])->name('auditor.revisi.store');
+
+    // Fitur Pemeriksaan Ulang
+    Route::get('/auditor/pemeriksaan-ulang', [AuditorPemeriksaanUlangController::class, 'index'])->name('auditor.ulang');
+    Route::get('/auditor/pemeriksaan-ulang/{id}', [AuditorPemeriksaanUlangController::class, 'show'])->name('auditor.ulang.show');
+    Route::post('/auditor/pemeriksaan-ulang/{id}/simpan', [AuditorPemeriksaanUlangController::class, 'saveDraft'])->name('auditor.ulang.simpan');
+    Route::post('/auditor/pemeriksaan-ulang/{id}/selesai', [AuditorPemeriksaanUlangController::class, 'complete'])->name('auditor.ulang.selesai');
+
+    // Fitur Riwayat Revisi
+    Route::get('/auditor/riwayat', [AuditorRiwayatRevisiController::class, 'index'])->name('auditor.riwayat');
+    Route::get('/auditor/riwayat/{id}', [AuditorRiwayatRevisiController::class, 'show'])->name('auditor.riwayat.show');
+
+    // Fitur Laporan Pemeriksaan
+    Route::get('/auditor/laporan', [AuditorLaporanController::class, 'index'])->name('auditor.laporan');
+    Route::get('/auditor/laporan/susun/{id}', [AuditorLaporanController::class, 'create'])->name('auditor.laporan.create');
+    Route::post('/auditor/laporan/simpan/{id}', [AuditorLaporanController::class, 'store'])->name('auditor.laporan.store');
+    Route::get('/auditor/laporan/{id}', [AuditorLaporanController::class, 'show'])->name('auditor.laporan.show');
+
+    // Fitur Notifikasi
+    Route::get('/auditor/notifikasi', [AuditorNotifikasiController::class, 'index'])->name('auditor.notifikasi');
+    Route::get('/auditor/notifikasi/{id}', [AuditorNotifikasiController::class, 'show'])->name('auditor.notifikasi.show');
+    Route::post('/auditor/notifikasi/{id}/baca', [AuditorNotifikasiController::class, 'tandaiDibaca'])->name('auditor.notifikasi.baca');
+    Route::post('/auditor/notifikasi/baca-semua', [AuditorNotifikasiController::class, 'tandaiSemuaDibaca'])->name('auditor.notifikasi.baca-semua');
 });

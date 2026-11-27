@@ -11,6 +11,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     
+    <!-- Lenis Smooth Scroll CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.css">
+    
     <style>
         :root {
             --primary-green: #103F35;
@@ -562,52 +565,285 @@
             border-radius: 5px;
         }
 
-        /* Clean Table */
-        .table-container {
+        /* Clean & Custom Table Styles */
+        .table-container,
+        .table-responsive {
             width: 100%;
             overflow-x: auto;
         }
 
-        table.clean-table {
+        table.clean-table,
+        table.table-custom,
+        table.custom-table,
+        table.table-revisi,
+        table.table-akun,
+        table.paper-table,
+        table.riwayat-table,
+        table.lap-table,
+        table.table-perbandingan,
+        table.table,
+        .card table,
+        .table-responsive table {
             width: 100%;
             border-collapse: collapse;
             text-align: left;
         }
 
-        table.clean-table thead tr {
+        table.clean-table thead tr,
+        table.table-custom thead tr,
+        table.custom-table thead tr,
+        table.table-revisi thead tr,
+        table.table-akun thead tr,
+        table.paper-table thead tr,
+        table.riwayat-table thead tr,
+        table.lap-table thead tr,
+        table.table-perbandingan thead tr,
+        table.table thead tr,
+        .card table thead tr,
+        .table-responsive table thead tr {
             background-color: #F5F8F4;
-            height: 34px;
+            height: 38px;
         }
 
-        table.clean-table thead th {
-            font-size: 10px;
-            font-weight: 500;
+        table.clean-table thead th,
+        table.table-custom thead th,
+        table.custom-table thead th,
+        table.table-revisi thead th,
+        table.table-akun thead th,
+        table.paper-table thead th,
+        table.riwayat-table thead th,
+        table.lap-table thead th,
+        table.table-perbandingan thead th,
+        table.table thead th,
+        .card table thead th,
+        .table-responsive table thead th {
+            font-size: 11px;
+            font-weight: 600;
             line-height: 15px;
             color: #7B8A7D;
-            padding: 8px 16px;
+            padding: 10px 16px;
             border: none;
+            border-bottom: 1px solid #EDF1EA;
         }
 
-        table.clean-table tbody tr {
-            height: 38px;
+        table.clean-table tbody tr,
+        table.table-custom tbody tr,
+        table.custom-table tbody tr,
+        table.table-revisi tbody tr,
+        table.table-akun tbody tr,
+        table.paper-table tbody tr,
+        table.riwayat-table tbody tr,
+        table.lap-table tbody tr,
+        table.table-perbandingan tbody tr,
+        table.table tbody tr,
+        .card table tbody tr,
+        .table-responsive table tbody tr {
+            height: 44px;
             border-bottom: 1px solid #EDF1EA;
             transition: background 0.15s;
         }
 
-        table.clean-table tbody tr:nth-child(even) {
+        table.clean-table tbody tr:nth-child(even),
+        table.table-custom tbody tr:nth-child(even),
+        table.custom-table tbody tr:nth-child(even),
+        table.table-revisi tbody tr:nth-child(even),
+        table.table-akun tbody tr:nth-child(even),
+        table.paper-table tbody tr:nth-child(even),
+        table.riwayat-table tbody tr:nth-child(even),
+        table.lap-table tbody tr:nth-child(even),
+        table.table-perbandingan tbody tr:nth-child(even),
+        table.table tbody tr:nth-child(even),
+        .card table tbody tr:nth-child(even),
+        .table-responsive table tbody tr:nth-child(even) {
             background-color: #FBFCFA;
         }
 
-        table.clean-table tbody tr:hover {
+        table.clean-table tbody tr:hover,
+        table.table-custom tbody tr:hover,
+        table.custom-table tbody tr:hover,
+        table.table-revisi tbody tr:hover,
+        table.table-akun tbody tr:hover,
+        table.paper-table tbody tr:hover,
+        table.riwayat-table tbody tr:hover,
+        table.lap-table tbody tr:hover,
+        table.table-perbandingan tbody tr:hover,
+        table.table tbody tr:hover,
+        .card table tbody tr:hover,
+        .table-responsive table tbody tr:hover {
             background-color: #F1F6F3;
         }
 
-        table.clean-table td {
-            padding: 8px 16px;
-            font-size: 11px;
-            line-height: 16px;
+        table.clean-table td,
+        table.table-custom td,
+        table.custom-table td,
+        table.table-revisi td,
+        table.table-akun td,
+        table.paper-table td,
+        table.riwayat-table td,
+        table.lap-table td,
+        table.table-perbandingan td,
+        table.table td,
+        .card table td,
+        .table-responsive table td {
+            padding: 10px 16px;
+            font-size: 12px;
+            line-height: 18px;
             color: var(--text-dark);
             vertical-align: middle;
+        }
+
+        .btn-table-action {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 6px 14px;
+            background-color: #FFFFFF;
+            border: 1px solid #D5E0D8;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #203B2E;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.15s ease-in-out;
+        }
+
+        .btn-table-action:hover {
+            background-color: #103F35;
+            color: #FFFFFF;
+            border-color: #103F35;
+        }
+
+        /* Laravel & Custom Pagination Styling */
+        nav[role="navigation"] {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            font-size: 12px;
+            color: #6A7C70;
+        }
+
+        nav[role="navigation"] .sm\:hidden,
+        nav[role="navigation"] > div:first-child:not(:only-child) {
+            display: none !important;
+        }
+
+        nav[role="navigation"] p.text-sm {
+            display: none !important;
+        }
+
+        nav[role="navigation"] svg {
+            width: 14px !important;
+            height: 14px !important;
+            max-width: 14px !important;
+            max-height: 14px !important;
+            vertical-align: middle;
+            display: inline-block;
+        }
+
+        nav[role="navigation"] .flex {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        nav[role="navigation"] .hidden {
+            display: flex !important;
+        }
+
+        nav[role="navigation"] .justify-between {
+            justify-content: space-between;
+        }
+
+        nav[role="navigation"] .items-center {
+            align-items: center;
+        }
+
+        nav[role="navigation"] span.relative,
+        nav[role="navigation"] a.relative {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 32px;
+            height: 32px;
+            padding: 0 10px;
+            border-radius: 6px;
+            border: 1px solid #D5E0D8;
+            background-color: #FFFFFF;
+            color: #203B2E;
+            font-size: 12px;
+            font-weight: 500;
+            text-decoration: none;
+            transition: all 0.15s ease-in-out;
+            margin: 0 2px;
+        }
+
+        nav[role="navigation"] a.relative:hover {
+            background-color: #F0F4F2;
+            border-color: #103F35;
+            color: #103F35;
+        }
+
+        nav[role="navigation"] span[aria-current="page"] span.relative,
+        nav[role="navigation"] span.relative[aria-current="page"],
+        nav[role="navigation"] span[aria-current="page"] > span {
+            background-color: #103F35 !important;
+            border-color: #103F35 !important;
+            color: #FFFFFF !important;
+            font-weight: 600;
+        }
+
+        nav[role="navigation"] span[aria-disabled="true"] span.relative,
+        nav[role="navigation"] span[aria-disabled="true"] > span {
+            background-color: #F8FAF9;
+            border-color: #E3EAE5;
+            color: #A3B5AA;
+            cursor: not-allowed;
+        }
+
+        .custom-pagination {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .pagination-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 32px;
+            height: 32px;
+            padding: 0 12px;
+            border-radius: 6px;
+            border: 1px solid #D5E0D8;
+            background: #FFFFFF;
+            color: #203B2E;
+            font-size: 12px;
+            font-weight: 500;
+            text-decoration: none;
+            transition: all 0.15s ease-in-out;
+            cursor: pointer;
+        }
+        .pagination-btn:hover:not(.disabled):not(.active) {
+            background-color: #F0F4F2;
+            border-color: #103F35;
+            color: #103F35;
+        }
+        .pagination-btn.active {
+            background-color: #103F35;
+            border-color: #103F35;
+            color: #FFFFFF;
+            font-weight: 600;
+        }
+        .pagination-btn.disabled {
+            background-color: #F8FAF9;
+            border-color: #E3EAE5;
+            color: #A3B5AA;
+            cursor: not-allowed;
+        }
+        .pagination-ellipsis {
+            color: #6A7C70;
+            padding: 0 4px;
         }
 
         .code-reg {
@@ -764,8 +1000,55 @@
                 margin-right: 0;
             }
         }
+
+        /* Lenis Smooth Scroll Styles */
+        html.lenis, html.lenis body {
+            height: auto;
+        }
+        .lenis.lenis-smooth {
+            scroll-behavior: auto !important;
+        }
+        .lenis.lenis-smooth [data-lenis-prevent] {
+            overscroll-behavior: contain;
+        }
+        .lenis.lenis-stopped {
+            overflow: hidden;
+        }
+        .lenis.lenis-scrolling iframe {
+            pointer-events: none;
+        }
+
+        /* GSAP Word-by-Word Title Reveal Styles */
+        .gsap-title-word-wrap {
+            display: inline-block;
+            overflow: hidden;
+            vertical-align: top;
+            line-height: inherit;
+        }
+        .gsap-title-word {
+            display: inline-block;
+            will-change: transform, opacity;
+        }
+
+        /* Motion Card Transitions */
+        .stat-card,
+        .content-card,
+        .table-card,
+        .data-card,
+        .filter-card,
+        .summary-card,
+        .action-item,
+        .priority-item,
+        [data-motion-card] {
+            transition: box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease;
+            will-change: transform, opacity;
+        }
     </style>
     @yield('extra-css')
+    @yield('styles')
+    @yield('css')
+    @stack('styles')
+    @stack('css')
 </head>
 <body>
 
@@ -783,9 +1066,16 @@
         </main>
     </div>
 
-    <!-- Scripts -->
+    <!-- External Animation & Smooth Scroll Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/motion@10.18.0/dist/motion.umd.js"></script>
+
+    <!-- Main Animation Controller -->
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            // Profile dropdown toggle
             const profileToggle = document.getElementById('profileToggle');
             const profileDropdown = document.getElementById('profileDropdown');
 
@@ -801,8 +1091,300 @@
                     }
                 });
             }
+
+            // 1. Inisialisasi Lenis Smooth Scroll
+            initLenisSmoothScroll();
+
+            // 2. Inisialisasi GSAP Judul Muncul Perkata saat Scroll
+            initGsapWordTitles();
+
+            // 3. Inisialisasi Motion untuk Animasi Masuk Card dan Hover
+            initMotionCards();
         });
+
+        /**
+         * 1. LENIS SMOOTH SCROLL
+         */
+        function initLenisSmoothScroll() {
+            if (typeof Lenis === 'undefined') return;
+
+            window.lenis = new Lenis({
+                duration: 1.2,
+                easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+                orientation: 'vertical',
+                gestureOrientation: 'vertical',
+                smoothWheel: true,
+                wheelMultiplier: 1.0,
+                touchMultiplier: 1.5,
+            });
+
+            // Sinkronisasi Lenis dengan GSAP ScrollTrigger
+            if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
+                window.lenis.on('scroll', ScrollTrigger.update);
+
+                gsap.ticker.add((time) => {
+                    window.lenis.raf(time * 1000);
+                });
+
+                gsap.ticker.lagSmoothing(0);
+            } else {
+                function raf(time) {
+                    window.lenis.raf(time);
+                    requestAnimationFrame(raf);
+                }
+                requestAnimationFrame(raf);
+            }
+        }
+
+        /**
+         * 2. GSAP JUDUL MUNCUL PERKATA SAAT SCROLL
+         */
+        function initGsapWordTitles() {
+            const titleSelectors = [
+                '.welcome-box h2',
+                '.welcome-title',
+                '.header-title-box h1',
+                '.page-header h1',
+                '.page-header h2',
+                '.content-card-title',
+                '.table-title',
+                '.section-title',
+                '.stat-card-title',
+                'h1:not(.no-gsap)',
+                'h2:not(.no-gsap)',
+                '[data-animate-title]'
+            ];
+
+            const headings = document.querySelectorAll(titleSelectors.join(', '));
+            if (!headings || headings.length === 0) return;
+
+            if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
+                gsap.registerPlugin(ScrollTrigger);
+            }
+
+            headings.forEach((heading) => {
+                // Lewati elemen dalam modal, sidebar, header actions, table, form, nav, pagination
+                if (heading.closest('.modal-logout-card, .modal-logout-backdrop, .modal, .profile-dropdown, .header-profile, [data-lenis-prevent], table, nav, form, .pagination')) return;
+                if (heading.dataset.gsapSplit) return;
+                heading.dataset.gsapSplit = 'true';
+
+                const words = splitWordsForElement(heading);
+                if (!words || words.length === 0) return;
+
+                if (typeof gsap !== 'undefined') {
+                    if (typeof ScrollTrigger !== 'undefined') {
+                        gsap.fromTo(words,
+                            {
+                                y: '110%',
+                                opacity: 0,
+                                rotateX: -25
+                            },
+                            {
+                                y: '0%',
+                                opacity: 1,
+                                rotateX: 0,
+                                duration: 0.7,
+                                ease: 'power3.out',
+                                stagger: 0.05,
+                                scrollTrigger: {
+                                    trigger: heading,
+                                    start: 'top 92%',
+                                    toggleActions: 'play none none none',
+                                    once: true
+                                }
+                            }
+                        );
+                    } else {
+                        gsap.to(words, {
+                            y: '0%',
+                            opacity: 1,
+                            rotateX: 0,
+                            duration: 0.7,
+                            ease: 'power3.out',
+                            stagger: 0.05
+                        });
+                    }
+                } else {
+                    // Fallback CSS transition jika GSAP belum tersedia
+                    words.forEach((w, i) => {
+                        w.style.opacity = '1';
+                        w.style.transform = 'translateY(0%)';
+                        w.style.transition = `all 0.5s ease-out ${i * 0.05}s`;
+                    });
+                }
+            });
+
+            // Refresh ScrollTrigger setelah animasi judul dipasang
+            if (typeof ScrollTrigger !== 'undefined') {
+                setTimeout(() => {
+                    ScrollTrigger.refresh();
+                }, 400);
+            }
+        }
+
+        /**
+         * Helper untuk memecah teks judul menjadi perkata (word-by-word)
+         */
+        function splitWordsForElement(element) {
+            const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, null, false);
+            const textNodes = [];
+            let currentNode;
+            while (currentNode = walker.nextNode()) {
+                if (currentNode.nodeValue.trim().length > 0) {
+                    textNodes.push(currentNode);
+                }
+            }
+
+            const words = [];
+            textNodes.forEach(node => {
+                const parts = node.nodeValue.split(/(\s+)/);
+                const fragment = document.createDocumentFragment();
+
+                parts.forEach(part => {
+                    if (/^\s+$/.test(part)) {
+                        fragment.appendChild(document.createTextNode(part));
+                    } else if (part.length > 0) {
+                        const wrap = document.createElement('span');
+                        wrap.className = 'gsap-title-word-wrap';
+
+                        const word = document.createElement('span');
+                        word.className = 'gsap-title-word';
+                        word.textContent = part;
+                        word.style.opacity = '0';
+                        word.style.transform = 'translateY(110%) rotateX(-25deg)';
+
+                        wrap.appendChild(word);
+                        fragment.appendChild(wrap);
+                        words.push(word);
+                    }
+                });
+
+                node.parentNode.replaceChild(fragment, node);
+            });
+
+            return words;
+        }
+
+        /**
+         * 3. MOTION UNTUK ANIMASI MASUK CARD DAN HOVER
+         */
+        function initMotionCards() {
+            const cardSelectors = [
+                '.stat-card',
+                '.content-card',
+                '.table-card',
+                '.data-card',
+                '.filter-card',
+                '.summary-card',
+                '.action-item',
+                '.priority-item',
+                '.middle-grid > div',
+                '.auditor-bottom-grid > div',
+                '[data-motion-card]'
+            ];
+
+            const cards = document.querySelectorAll(cardSelectors.join(', '));
+            if (!cards || cards.length === 0) return;
+
+            const motionLib = (typeof Motion !== 'undefined') ? Motion : (window.Motion || null);
+
+            cards.forEach((card) => {
+                if (card.dataset.motionInit) return;
+                card.dataset.motionInit = 'true';
+
+                // Initial state sebelum masuk viewport
+                card.style.opacity = '0';
+                card.style.transform = 'translateY(28px) scale(0.97)';
+
+                // Interaksi Hover menggunakan Motion
+                card.addEventListener('mouseenter', function () {
+                    if (motionLib && motionLib.animate) {
+                        motionLib.animate(
+                            card,
+                            {
+                                transform: 'translateY(-4px) scale(1.008)',
+                                boxShadow: '0 12px 24px -4px rgba(16, 63, 53, 0.12), 0 4px 8px -2px rgba(16, 63, 53, 0.06)'
+                            },
+                            { duration: 0.25, easing: 'ease-out' }
+                        );
+                    } else {
+                        card.style.transform = 'translateY(-4px) scale(1.008)';
+                        card.style.boxShadow = '0 12px 24px -4px rgba(16, 63, 53, 0.12), 0 4px 8px -2px rgba(16, 63, 53, 0.06)';
+                    }
+                });
+
+                card.addEventListener('mouseleave', function () {
+                    if (motionLib && motionLib.animate) {
+                        motionLib.animate(
+                            card,
+                            {
+                                transform: 'translateY(0px) scale(1)',
+                                boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)'
+                            },
+                            { duration: 0.25, easing: 'ease-out' }
+                        );
+                    } else {
+                        card.style.transform = 'translateY(0px) scale(1)';
+                        card.style.boxShadow = '0 1px 3px rgba(0, 0, 0, 0.04)';
+                    }
+                });
+            });
+
+            // Animasi Masuk Card saat di-scroll ke viewport (InView)
+            if (motionLib && motionLib.inView) {
+                cards.forEach((card) => {
+                    motionLib.inView(card, (info) => {
+                        motionLib.animate(
+                            info.target,
+                            {
+                                opacity: [0, 1],
+                                transform: ['translateY(28px) scale(0.97)', 'translateY(0px) scale(1)']
+                            },
+                            {
+                                duration: 0.55,
+                                easing: [0.16, 1, 0.3, 1],
+                                delay: 0.05
+                            }
+                        );
+                    }, { amount: 0.08 });
+                });
+            } else {
+                // Fallback menggunakan IntersectionObserver + Web Animations API jika Motion belum siap
+                const observer = new IntersectionObserver((entries, obs) => {
+                    entries.forEach((entry) => {
+                        if (entry.isIntersecting) {
+                            const target = entry.target;
+                            obs.unobserve(target);
+                            if (target.animate) {
+                                const anim = target.animate([
+                                    { opacity: 0, transform: 'translateY(28px) scale(0.97)' },
+                                    { opacity: 1, transform: 'translateY(0px) scale(1)' }
+                                ], {
+                                    duration: 550,
+                                    easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+                                    fill: 'forwards'
+                                });
+                                anim.onfinish = () => {
+                                    target.style.opacity = '1';
+                                    target.style.transform = 'translateY(0px) scale(1)';
+                                };
+                            } else {
+                                target.style.opacity = '1';
+                                target.style.transform = 'translateY(0px) scale(1)';
+                                target.style.transition = 'all 0.5s ease-out';
+                            }
+                        }
+                    });
+                }, { threshold: 0.08 });
+
+                cards.forEach((card) => observer.observe(card));
+            }
+        }
     </script>
     @yield('extra-js')
+    @yield('scripts')
+    @yield('js')
+    @stack('scripts')
+    @stack('js')
 </body>
 </html>

@@ -398,12 +398,18 @@
 
         <!-- Right Panel: Form Masuk -->
         <div class="form-panel">
+            @if (session('account_pending'))
+                <div style="background-color: #FFFBEB; border: 1px solid #FEF3C7; color: #92400E; padding: 12px 18px; border-radius: 8px; font-size: 13px; margin-bottom: 20px; width: 100%; max-width: 480px;">
+                    Akun Anda belum diaktifkan oleh Admin LPH.
+                </div>
+            @endif
+
             <div class="login-card">
                 <div class="card-gold-accent"></div>
                 <h2 class="card-title">Selamat Datang</h2>
                 <p class="card-subtitle">Masuk menggunakan akun yang terdaftar.</p>
 
-                @if (isset($errors) && $errors->any())
+                @if (isset($errors) && $errors->any() && !session('account_pending'))
                     <div class="alert-danger">
                         @foreach ($errors->all() as $error)
                             <div>{{ $error }}</div>
@@ -454,6 +460,11 @@
                         <span>Masuk</span>
                         <img src="{{ asset('images/arrow-right.svg') }}" alt="Masuk" width="17" height="17">
                     </button>
+
+                    <!-- Link Daftar sebagai Auditor -->
+                    <div style="text-align: center; margin-top: 14px; font-size: 12px; color: #6A7C70;">
+                        Belum punya akun? <a href="{{ route('register') }}" style="color: #103F35; font-weight: 600; text-decoration: none;">Daftar sebagai Auditor</a>
+                    </div>
 
                     <!-- Divider -->
                     <div class="card-divider"></div>
