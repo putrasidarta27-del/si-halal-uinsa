@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class AuditorLaporanController extends Controller
 {
@@ -224,53 +226,22 @@ class AuditorLaporanController extends Controller
             $nomorLaporan = sprintf("LHP-%s-%04d", $year, $nextNum);
         }
 
-        // Ambil data pemeriksaan awal
-        $pemAwal = DB::table('pemeriksaan')
-            ->where('id_penugasan', $penugasan->id_penugasan)
-            ->where('putaran_ke', 1)
-            ->first();
+        // Ambil konten otomatis dari pemeriksaan, catatan_perbaikan, dan riwayat_revisi
+        $konten = LaporanController::buildLaporanKonten($penugasan->id_pengajuan, $existingLaporan);
 
-        $tanggalPemeriksaan = $pemAwal->tanggal_pemeriksaan ?? Carbon::today()->toDateString();
-        $tanggalLaporan = Carbon::today()->toDateString();
+        $pemAwal = $konten['pemAwal'];
+        $pemUlang = $konten['pemUlang'];
+        $catatanList = $konten['catatanList'];
 
-        // Ambil pemeriksaan ulang bila ada
-        $pemUlang = DB::table('pemeriksaan')
-            ->where('id_penugasan', $penugasan->id_penugasan)
-            ->where('putaran_ke', '>', 1)
-            ->orderBy('putaran_ke', 'desc')
-            ->first();
+        $tanggalPemeriksaan = ($existingLaporan->tanggal_pemeriksaan ?? null)
+            ?: ($pemAwal->tanggal_pemeriksaan ?? Carbon::today()->toDateString());
+        $tanggalLaporan = ($existingLaporan->tanggal_laporan ?? null)
+            ?: Carbon::today()->toDateString();
 
-        // Ambil data catatan perbaikan
-        $catatanList = DB::table('catatan_perbaikan')
-            ->where('id_pengajuan', $penugasan->id_pengajuan)
-            ->orderBy('id_catatan', 'asc')
-            ->get();
-
-        // Siapkan temuan
-        $defaultTemuan = '';
-        if ($catatanList->isNotEmpty()) {
-            $temuanArr = [];
-            foreach ($catatanList as $idx => $cat) {
-                $num = sprintf("%02d", $idx + 1);
-                $temuanArr[] = "{$num} {$cat->kategori}: {$cat->detail_ketidaksesuaian} (Telah diverifikasi dan diperbaiki)";
-            }
-            $defaultTemuan = implode("\n", $temuanArr);
-        } else {
-            $defaultTemuan = "Pemeriksaan dokumen, bahan, dan proses produksi sesuai dengan standar halal. Tidak ditemukan ketidaksesuaian.";
-        }
-
-        // Siapkan hasil pemeriksaan ulang
-        $defaultPemeriksaanUlang = '';
-        if ($pemUlang) {
-            $tglUlang = Carbon::parse($pemUlang->tanggal_pemeriksaan)->isoFormat('D MMMM Y');
-            $defaultPemeriksaanUlang = "Pemeriksaan ulang putaran ke-{$pemUlang->putaran_ke} telah selesai pada {$tglUlang}. Dokumen revisi memenuhi seluruh kriteria dan butir pemeriksaan dinyatakan Sesuai.";
-        } else {
-            $defaultPemeriksaanUlang = "Tidak dilakukan pemeriksaan ulang. Seluruh aspek yang diperiksa telah sesuai pada pemeriksaan awal.";
-        }
-
-        // Siapkan default ringkasan dan kesimpulan
-        $defaultRingkasan = "Pemeriksaan dokumen, bahan, dan proses produksi telah selesai. Seluruh ketidaksesuaian ditindaklanjuti dan hasil akhir pemeriksaan dinyatakan Sesuai.";
-        $defaultKesimpulan = "Pemeriksaan selesai. Tidak ada catatan perbaikan yang masih terbuka.";
+        $defaultRingkasan = $konten['ringkasan_hasil'];
+        $defaultTemuan = $konten['temuan'];
+        $defaultPemeriksaanUlang = $konten['hasil_pemeriksaan_ulang'];
+        $defaultKesimpulan = $konten['kesimpulan'];
 
         // Ambil data produk
         $produkList = DB::table('produk')
@@ -320,6 +291,21 @@ class AuditorLaporanController extends Controller
         $temuan = trim($request->input('temuan', ''));
         $kesimpulan = trim($request->input('kesimpulan', ''));
         $hasilPemeriksaanUlang = trim($request->input('hasil_pemeriksaan_ulang', ''));
+
+        // Pastikan kolom laporan tidak kosong jika disubmit kosong atau '-'
+        $fallbackKonten = LaporanController::buildLaporanKonten($penugasan->id_pengajuan);
+        if ($ringkasanHasil === '' || $ringkasanHasil === '-') {
+            $ringkasanHasil = $fallbackKonten['default_ringkasan'];
+        }
+        if ($temuan === '' || $temuan === '-') {
+            $temuan = $fallbackKonten['default_temuan'];
+        }
+        if ($kesimpulan === '' || $kesimpulan === '-') {
+            $kesimpulan = $fallbackKonten['default_kesimpulan'];
+        }
+        if ($hasilPemeriksaanUlang === '' || $hasilPemeriksaanUlang === '-') {
+            $hasilPemeriksaanUlang = $fallbackKonten['default_pemeriksaan_ulang'];
+        }
 
         if (empty($nomorLaporan)) {
             return redirect()->back()->withInput()->with('db_error', 'Nomor laporan pemeriksaan tidak boleh kosong.');
@@ -484,21 +470,10 @@ class AuditorLaporanController extends Controller
             ->get();
         $firstProduk = $produkList->first();
 
-        // Ambil catatan perbaikan
-        $catatanList = DB::table('catatan_perbaikan')
-            ->where('id_pengajuan', $laporan->id_pengajuan)
-            ->orderBy('id_catatan', 'asc')
-            ->get();
-
-        // Ambil data pemeriksaan ulang
-        $pemUlang = null;
-        if ($penugasan) {
-            $pemUlang = DB::table('pemeriksaan')
-                ->where('id_penugasan', $penugasan->id_penugasan)
-                ->where('putaran_ke', '>', 1)
-                ->orderBy('putaran_ke', 'desc')
-                ->first();
-        }
+        // Lengkapi konten laporan bila kosong & ambil catatan/pemeriksaan ulang secara benar
+        $konten = LaporanController::buildLaporanKonten($laporan->id_pengajuan, $laporan);
+        $catatanList = $konten['catatanList'];
+        $pemUlang = $konten['pemUlang'];
 
         return view('auditor.laporan', [
             'viewMode' => 'show',
@@ -511,5 +486,66 @@ class AuditorLaporanController extends Controller
             'catatanList' => $catatanList,
             'pemUlang' => $pemUlang,
         ]);
+    }
+
+    /**
+     * 5. Unduh Laporan Pemeriksaan (PDF) untuk Auditor (hanya milik auditor sendiri)
+     */
+    public function downloadPdf($id)
+    {
+        $user = Auth::user();
+
+        try {
+            $laporan = DB::table('laporan')
+                ->join('pengajuan', 'laporan.id_pengajuan', '=', 'pengajuan.id_pengajuan')
+                ->join('pelaku_usaha', 'pengajuan.id_pelaku_usaha', '=', 'pelaku_usaha.id_pelaku_usaha')
+                ->join('users as auditor', 'laporan.id_auditor', '=', 'auditor.id_user')
+                ->where('laporan.id_auditor', $user->id_user)
+                ->where(function ($q) use ($id) {
+                    $q->where('laporan.id_laporan', $id)
+                      ->orWhere('laporan.nomor_laporan', $id)
+                      ->orWhere('pengajuan.id_pengajuan', $id);
+                })
+                ->select(
+                    'laporan.*',
+                    'pengajuan.id_pengajuan',
+                    'pengajuan.nomor_pengajuan',
+                    'pengajuan.status_pengajuan',
+                    'pelaku_usaha.nama_usaha',
+                    'pelaku_usaha.nama_usaha as nama_pelaku_usaha',
+                    'pelaku_usaha.nama_penanggung_jawab',
+                    'pelaku_usaha.alamat as alamat_pelaku_usaha',
+                    'auditor.nama as nama_auditor',
+                    DB::raw("(SELECT nama_produk FROM produk WHERE produk.id_pengajuan = pengajuan.id_pengajuan LIMIT 1) as nama_produk")
+                )
+                ->first();
+
+            if (!$laporan) {
+                return redirect()->route('auditor.laporan')
+                    ->with('error', 'Laporan pemeriksaan tidak ditemukan.');
+            }
+
+            $konten = LaporanController::buildLaporanKonten($laporan->id_pengajuan, $laporan);
+            $produkList = DB::table('produk')
+                ->where('id_pengajuan', $laporan->id_pengajuan)
+                ->get();
+
+            $pdf = Pdf::loadView('laporan.pdf', [
+                'laporan' => $laporan,
+                'produkList' => $produkList,
+                'catatanList' => $konten['catatanList'],
+            ])->setPaper('a4', 'portrait');
+
+            $rawNomor = trim($laporan->nomor_laporan ?? $laporan->id_laporan);
+            $cleanNomor = preg_replace('/^LHP-/i', '', $rawNomor);
+            $cleanNomor = preg_replace('/[^A-Za-z0-9\-_]/', '-', $cleanNomor);
+            $fileName = 'LHP-' . $cleanNomor . '.pdf';
+
+            return $pdf->download($fileName);
+        } catch (\Throwable $e) {
+            Log::error('AuditorLaporan downloadPdf Error: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
+            return redirect()->back()
+                ->with('error', 'Gagal mengunduh PDF laporan pemeriksaan. Silakan coba beberapa saat lagi.');
+        }
     }
 }

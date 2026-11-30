@@ -404,6 +404,12 @@
                 </div>
             @endif
 
+            @if (session('session_expired'))
+                <div style="background-color: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; padding: 12px 18px; border-radius: 8px; font-size: 13px; margin-bottom: 20px; width: 100%; max-width: 480px;">
+                    {{ session('session_expired') }}
+                </div>
+            @endif
+
             <div class="login-card">
                 <div class="card-gold-accent"></div>
                 <h2 class="card-title">Selamat Datang</h2>

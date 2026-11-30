@@ -4,6 +4,10 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Session\TokenMismatchException;
+use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -34,5 +38,37 @@ return Application::configure(basePath: dirname(__DIR__))
         });
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        $exceptions->respond(function (Response $response, \Throwable $e, Request $request) {
+            $isTokenMismatch = $e instanceof TokenMismatchException
+                || ($e instanceof HttpExceptionInterface && $e->getStatusCode() === 419)
+                || $response->getStatusCode() === 419;
+
+            if ($isTokenMismatch) {
+                $pesan = 'Sesi Anda telah berakhir. Silakan masuk kembali.';
+
+                // Khusus request POST /logout dengan token kedaluwarsa: akhiri sesi lalu alihkan ke login
+                if ($request->isMethod('post') && $request->is('logout')) {
+                    Auth::logout();
+                    if ($request->hasSession()) {
+                        $request->session()->invalidate();
+                        $request->session()->regenerateToken();
+                    }
+
+                    return redirect()->route('login')->with('session_expired', $pesan);
+                }
+
+                if ($request->expectsJson()) {
+                    return response()->json(['message' => $pesan], 419);
+                }
+
+                // Request biasa: gunakan tampilan modal "Sesi Telah Berakhir" bila tersedia
+                if (view()->exists('auth.sesi-berakhir')) {
+                    return redirect()->route('sesi.berakhir')->with('session_expired', $pesan);
+                }
+
+                return redirect()->route('login')->with('session_expired', $pesan);
+            }
+
+            return $response;
+        });
     })->create();

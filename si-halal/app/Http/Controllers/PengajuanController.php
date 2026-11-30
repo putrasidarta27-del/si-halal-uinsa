@@ -182,10 +182,30 @@ class PengajuanController extends Controller
             'pelaku' => null,
             'produk' => null,
             'bahan' => null,
+            'bahanList' => collect(),
             'kemasanJenis' => '',
             'kemasanAngka' => '',
             'kemasanSatuan' => 'g',
         ]);
+    }
+
+    /**
+     * Validasi agar tidak ada nama bahan ganda dalam satu produk.
+     */
+    protected function validateDuplicateBahan(Request $request): void
+    {
+        $seenNames = [];
+        foreach ($request->input('bahan', []) as $index => $row) {
+            $normalized = mb_strtolower(trim((string) ($row['nama_bahan'] ?? '')));
+            if ($normalized !== '') {
+                if (in_array($normalized, $seenNames, true)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        "bahan.{$index}.nama_bahan" => 'Nama bahan tidak boleh ganda dalam satu produk.',
+                    ]);
+                }
+                $seenNames[] = $normalized;
+            }
+        }
     }
 
     /**
@@ -215,10 +235,12 @@ class PengajuanController extends Controller
             'lokasi_produksi' => ['nullable', 'string', 'max:255'],
             'deskripsi' => ['nullable', 'string'],
 
-            // Bahan
-            'nama_bahan' => ['required', 'string', 'max:150'],
-            'merek_produsen' => ['nullable', 'string', 'max:150'],
-            'keterangan_bahan' => ['nullable', 'string'],
+            // Daftar Bahan (minimal 1 baris)
+            'bahan' => ['required', 'array', 'min:1'],
+            'bahan.*.nama_bahan' => ['required', 'string', 'max:150'],
+            'bahan.*.merek_produsen' => ['nullable', 'string', 'max:150'],
+            'bahan.*.jenis_bahan' => ['nullable', Rule::in(['Bahan Baku', 'Bahan Penolong', 'Bahan Tambahan'])],
+            'bahan.*.keterangan' => ['nullable', 'string'],
         ];
 
         // Validasi kota_provinsi: jika 'Lainnya' dipilih, wajib isi kota_provinsi_custom; jika bukan, Rule::in
@@ -242,22 +264,18 @@ class PengajuanController extends Controller
             $rules['jenis_produk'] = ['required', Rule::in(config('pilihan.jenis_produk', []))];
         }
 
-        // Validasi jenis_bahan: jika 'Lainnya' dipilih, wajib isi jenis_bahan_custom; jika bukan, Rule::in
-        if ($request->input('jenis_bahan') === 'Lainnya') {
-            $rules['jenis_bahan_custom'] = ['required', 'string', 'max:100'];
-        } else {
-            $rules['jenis_bahan'] = ['required', Rule::in(config('pilihan.jenis_bahan', []))];
-        }
-
         $messages = [
             'nama_usaha.required' => 'Nama Usaha wajib diisi.',
             'nama_penanggung_jawab.required' => 'Nama Penanggung Jawab wajib diisi.',
             'nama_produk.required' => 'Nama Produk wajib diisi.',
             'jenis_produk.required' => 'Jenis Produk wajib dipilih.',
             'jenis_produk_custom.required' => 'Jenis Produk lainnya wajib diisi.',
-            'nama_bahan.required' => 'Nama Bahan wajib diisi.',
-            'jenis_bahan.required' => 'Jenis Bahan wajib dipilih.',
-            'jenis_bahan_custom.required' => 'Jenis Bahan lainnya wajib diisi.',
+            'bahan.required' => 'Minimal harus ada satu data bahan.',
+            'bahan.min' => 'Minimal harus ada satu data bahan.',
+            'bahan.*.nama_bahan.required' => 'Nama bahan wajib diisi pada setiap baris.',
+            'bahan.*.nama_bahan.max' => 'Nama bahan maksimal 150 karakter.',
+            'bahan.*.merek_produsen.max' => 'Nama pemasok maksimal 150 karakter.',
+            'bahan.*.jenis_bahan.in' => 'Jenis bahan harus Bahan Baku, Bahan Penolong, atau Bahan Tambahan.',
             'kota_provinsi_custom.required' => 'Kabupaten/Kota lainnya wajib diisi.',
             'jenis_usaha_custom.required' => 'Jenis Usaha lainnya wajib diisi.',
             'nib.regex' => 'NIB hanya boleh berupa angka.',
@@ -268,6 +286,7 @@ class PengajuanController extends Controller
         ];
 
         $request->validate($rules, $messages);
+        $this->validateDuplicateBahan($request);
 
         // 2. Olah nilai input pilihan (termasuk 'Lainnya')
         $finalKotaProvinsi = ($request->input('kota_provinsi') === 'Lainnya')
@@ -282,21 +301,6 @@ class PengajuanController extends Controller
             ? $request->input('jenis_produk_custom')
             : $request->input('jenis_produk');
 
-        // Untuk jenis_bahan: jika 'Lainnya', simpan custom text ke keterangan jika di luar ENUM database
-        $keteranganBahan = $request->input('keterangan_bahan');
-        $validEnumsBahan = ['Bahan Baku', 'Bahan Penolong', 'Bahan Tambahan'];
-        if ($request->input('jenis_bahan') === 'Lainnya') {
-            $customBahan = $request->input('jenis_bahan_custom');
-            if (in_array($customBahan, $validEnumsBahan)) {
-                $finalJenisBahan = $customBahan;
-            } else {
-                $finalJenisBahan = null; // Sesuai kolom jenis_bahan ENUM NULL
-                $keteranganBahan = trim(($customBahan ? "[Jenis: {$customBahan}] " : '') . ($keteranganBahan ?? ''));
-            }
-        } else {
-            $finalJenisBahan = $request->input('jenis_bahan');
-        }
-
         // Susun string kemasan_berat_bersih
         $finalKemasan = null;
         if ($request->filled('kemasan_angka')) {
@@ -310,7 +314,7 @@ class PengajuanController extends Controller
         }
 
         // 3. Simpan dalam satu database transaction
-        $idPengajuan = DB::transaction(function () use ($request, $finalKotaProvinsi, $finalJenisUsaha, $finalJenisProduk, $finalJenisBahan, $keteranganBahan, $finalKemasan) {
+        $idPengajuan = DB::transaction(function () use ($request, $finalKotaProvinsi, $finalJenisUsaha, $finalJenisProduk, $finalKemasan) {
             // Hitung nomor pengajuan unik terbesar
             $latestNomor = DB::table('pengajuan')
                 ->where('nomor_pengajuan', 'LIKE', 'REG-2026-%')
@@ -363,14 +367,22 @@ class PengajuanController extends Controller
                 'deskripsi' => $request->deskripsi,
             ]);
 
-            // d. Simpan tabel bahan
-            DB::table('bahan')->insert([
-                'id_produk' => $idProduk,
-                'nama_bahan' => $request->nama_bahan,
-                'merek_produsen' => $request->merek_produsen,
-                'jenis_bahan' => $finalJenisBahan,
-                'keterangan' => $keteranganBahan,
-            ]);
+            // d. Simpan daftar baris bahan ke tabel bahan (status awal Menunggu Verifikasi)
+            $validEnumsBahan = ['Bahan Baku', 'Bahan Penolong', 'Bahan Tambahan'];
+            foreach ($request->input('bahan', []) as $row) {
+                $jenisBahan = in_array($row['jenis_bahan'] ?? null, $validEnumsBahan, true)
+                    ? $row['jenis_bahan']
+                    : 'Bahan Baku';
+                $pemasok = trim((string) ($row['merek_produsen'] ?? ''));
+
+                DB::table('bahan')->insert([
+                    'id_produk' => $idProduk,
+                    'nama_bahan' => trim($row['nama_bahan']),
+                    'merek_produsen' => $pemasok !== '' ? $pemasok : null,
+                    'jenis_bahan' => $jenisBahan,
+                    'keterangan' => 'Menunggu Verifikasi',
+                ]);
+            }
 
             return $idPengajuan;
         });
@@ -395,10 +407,14 @@ class PengajuanController extends Controller
         $pelaku = DB::table('pelaku_usaha')->where('id_pelaku_usaha', $pengajuan->id_pelaku_usaha)->first();
         $produk = DB::table('produk')->where('id_pengajuan', $pengajuan->id_pengajuan)->first();
 
-        $bahan = null;
+        $bahanList = collect();
         if ($produk) {
-            $bahan = DB::table('bahan')->where('id_produk', $produk->id_produk)->first();
+            $bahanList = DB::table('bahan')
+                ->where('id_produk', $produk->id_produk)
+                ->orderBy('id_bahan', 'asc')
+                ->get();
         }
+        $bahan = $bahanList->first();
 
         [$kemasanJenis, $kemasanAngka, $kemasanSatuan] = $this->parseKemasan($produk->kemasan_berat_bersih ?? '');
 
@@ -412,6 +428,7 @@ class PengajuanController extends Controller
             'pelaku' => $pelaku,
             'produk' => $produk,
             'bahan' => $bahan,
+            'bahanList' => $bahanList,
             'kemasanJenis' => $kemasanJenis,
             'kemasanAngka' => $kemasanAngka,
             'kemasanSatuan' => $kemasanSatuan,
@@ -430,13 +447,11 @@ class PengajuanController extends Controller
 
         $pelaku = DB::table('pelaku_usaha')->where('id_pelaku_usaha', $pengajuan->id_pelaku_usaha)->first();
         $produk = DB::table('produk')->where('id_pengajuan', $pengajuan->id_pengajuan)->first();
-        $bahan = $produk ? DB::table('bahan')->where('id_produk', $produk->id_produk)->first() : null;
 
         // Daftar nilai yang diperbolehkan termasuk nilai lama dari database agar data tidak hilang (Requirement 7 & 8)
         $allowedKota = array_filter(array_merge(config('pilihan.kota_provinsi', []), [$pelaku->kota_provinsi ?? '']));
         $allowedJenisUsaha = array_filter(array_merge(config('pilihan.jenis_usaha', []), [$pelaku->jenis_usaha ?? '']));
         $allowedJenisProduk = array_filter(array_merge(config('pilihan.jenis_produk', []), [$produk->jenis_produk ?? '']));
-        $allowedJenisBahan = array_filter(array_merge(config('pilihan.jenis_bahan', []), [$bahan->jenis_bahan ?? '']));
 
         $rules = [
             // Pelaku Usaha
@@ -459,10 +474,13 @@ class PengajuanController extends Controller
             'lokasi_produksi' => ['nullable', 'string', 'max:255'],
             'deskripsi' => ['nullable', 'string'],
 
-            // Bahan
-            'nama_bahan' => ['required', 'string', 'max:150'],
-            'merek_produsen' => ['nullable', 'string', 'max:150'],
-            'keterangan_bahan' => ['nullable', 'string'],
+            // Daftar Bahan (minimal 1 baris)
+            'bahan' => ['required', 'array', 'min:1'],
+            'bahan.*.id_bahan' => ['nullable', 'integer'],
+            'bahan.*.nama_bahan' => ['required', 'string', 'max:150'],
+            'bahan.*.merek_produsen' => ['nullable', 'string', 'max:150'],
+            'bahan.*.jenis_bahan' => ['nullable', Rule::in(['Bahan Baku', 'Bahan Penolong', 'Bahan Tambahan'])],
+            'bahan.*.keterangan' => ['nullable', 'string'],
 
             // Status (opsional)
             'status_pengajuan' => ['nullable', Rule::in(config('pilihan.status_pengajuan', []))],
@@ -489,22 +507,18 @@ class PengajuanController extends Controller
             $rules['jenis_produk'] = ['required', Rule::in($allowedJenisProduk)];
         }
 
-        // Validasi jenis_bahan
-        if ($request->input('jenis_bahan') === 'Lainnya') {
-            $rules['jenis_bahan_custom'] = ['required', 'string', 'max:100'];
-        } else {
-            $rules['jenis_bahan'] = ['required', Rule::in($allowedJenisBahan)];
-        }
-
         $messages = [
             'nama_usaha.required' => 'Nama Usaha wajib diisi.',
             'nama_penanggung_jawab.required' => 'Nama Penanggung Jawab wajib diisi.',
             'nama_produk.required' => 'Nama Produk wajib diisi.',
             'jenis_produk.required' => 'Jenis Produk wajib dipilih.',
             'jenis_produk_custom.required' => 'Jenis Produk lainnya wajib diisi.',
-            'nama_bahan.required' => 'Nama Bahan wajib diisi.',
-            'jenis_bahan.required' => 'Jenis Bahan wajib dipilih.',
-            'jenis_bahan_custom.required' => 'Jenis Bahan lainnya wajib diisi.',
+            'bahan.required' => 'Minimal harus ada satu data bahan.',
+            'bahan.min' => 'Minimal harus ada satu data bahan.',
+            'bahan.*.nama_bahan.required' => 'Nama bahan wajib diisi pada setiap baris.',
+            'bahan.*.nama_bahan.max' => 'Nama bahan maksimal 150 karakter.',
+            'bahan.*.merek_produsen.max' => 'Nama pemasok maksimal 150 karakter.',
+            'bahan.*.jenis_bahan.in' => 'Jenis bahan harus Bahan Baku, Bahan Penolong, atau Bahan Tambahan.',
             'kota_provinsi_custom.required' => 'Kabupaten/Kota lainnya wajib diisi.',
             'jenis_usaha_custom.required' => 'Jenis Usaha lainnya wajib diisi.',
             'nib.regex' => 'NIB hanya boleh berupa angka.',
@@ -515,6 +529,7 @@ class PengajuanController extends Controller
         ];
 
         $request->validate($rules, $messages);
+        $this->validateDuplicateBahan($request);
 
         // Olah nilai input pilihan (termasuk 'Lainnya')
         $finalKotaProvinsi = ($request->input('kota_provinsi') === 'Lainnya')
@@ -529,20 +544,6 @@ class PengajuanController extends Controller
             ? $request->input('jenis_produk_custom')
             : $request->input('jenis_produk');
 
-        $keteranganBahan = $request->input('keterangan_bahan');
-        $validEnumsBahan = ['Bahan Baku', 'Bahan Penolong', 'Bahan Tambahan'];
-        if ($request->input('jenis_bahan') === 'Lainnya') {
-            $customBahan = $request->input('jenis_bahan_custom');
-            if (in_array($customBahan, $validEnumsBahan)) {
-                $finalJenisBahan = $customBahan;
-            } else {
-                $finalJenisBahan = null;
-                $keteranganBahan = trim(($customBahan ? "[Jenis: {$customBahan}] " : '') . ($keteranganBahan ?? ''));
-            }
-        } else {
-            $finalJenisBahan = $request->input('jenis_bahan');
-        }
-
         $finalKemasan = null;
         if ($request->filled('kemasan_angka')) {
             $satuan = $request->input('kemasan_satuan', 'g');
@@ -554,7 +555,7 @@ class PengajuanController extends Controller
             $finalKemasan = $request->input('kemasan_jenis');
         }
 
-        DB::transaction(function () use ($request, $pengajuan, $finalKotaProvinsi, $finalJenisUsaha, $finalJenisProduk, $finalJenisBahan, $keteranganBahan, $finalKemasan) {
+        DB::transaction(function () use ($request, $pengajuan, $finalKotaProvinsi, $finalJenisUsaha, $finalJenisProduk, $finalKemasan) {
             // 1. Update pelaku_usaha
             DB::table('pelaku_usaha')->where('id_pelaku_usaha', $pengajuan->id_pelaku_usaha)->update([
                 'nama_usaha' => $request->nama_usaha,
@@ -600,20 +601,52 @@ class PengajuanController extends Controller
                 $idProduk = DB::table('produk')->insertGetId($produkData);
             }
 
-            // 4. Update atau insert bahan
-            $bahan = DB::table('bahan')->where('id_produk', $idProduk)->first();
-            $bahanData = [
-                'nama_bahan' => $request->nama_bahan,
-                'merek_produsen' => $request->merek_produsen,
-                'jenis_bahan' => $finalJenisBahan,
-                'keterangan' => $keteranganBahan,
-            ];
+            // 4. Sinkronisasi daftar bahan untuk produk ini (tambah, perbarui, dan hapus baris yang dihapus)
+            $validEnumsBahan = ['Bahan Baku', 'Bahan Penolong', 'Bahan Tambahan'];
+            $existingIds = DB::table('bahan')
+                ->where('id_produk', $idProduk)
+                ->pluck('id_bahan')
+                ->all();
 
-            if ($bahan) {
-                DB::table('bahan')->where('id_bahan', $bahan->id_bahan)->update($bahanData);
-            } else {
-                $bahanData['id_produk'] = $idProduk;
-                DB::table('bahan')->insert($bahanData);
+            $submittedRows = $request->input('bahan', []);
+            $keepIds = [];
+
+            foreach ($submittedRows as $row) {
+                $idBahan = !empty($row['id_bahan']) ? (int) $row['id_bahan'] : null;
+                $jenisBahan = in_array($row['jenis_bahan'] ?? null, $validEnumsBahan, true)
+                    ? $row['jenis_bahan']
+                    : 'Bahan Baku';
+                $pemasok = trim((string) ($row['merek_produsen'] ?? ''));
+
+                if ($idBahan && in_array($idBahan, $existingIds, true)) {
+                    $keepIds[] = $idBahan;
+                    DB::table('bahan')
+                        ->where('id_bahan', $idBahan)
+                        ->where('id_produk', $idProduk)
+                        ->update([
+                            'nama_bahan' => trim($row['nama_bahan']),
+                            'merek_produsen' => $pemasok !== '' ? $pemasok : null,
+                            'jenis_bahan' => $jenisBahan,
+                        ]);
+                } else {
+                    $newId = DB::table('bahan')->insertGetId([
+                        'id_produk' => $idProduk,
+                        'nama_bahan' => trim($row['nama_bahan']),
+                        'merek_produsen' => $pemasok !== '' ? $pemasok : null,
+                        'jenis_bahan' => $jenisBahan,
+                        'keterangan' => 'Menunggu Verifikasi',
+                    ]);
+                    $keepIds[] = $newId;
+                }
+            }
+
+            // Hapus baris bahan yang dihapus dari form
+            $idsToDelete = array_diff($existingIds, $keepIds);
+            if (!empty($idsToDelete)) {
+                DB::table('bahan')
+                    ->where('id_produk', $idProduk)
+                    ->whereIn('id_bahan', $idsToDelete)
+                    ->delete();
             }
         });
 

@@ -98,6 +98,7 @@ Route::middleware(['auth', 'role:Admin LPH'])->group(function () {
     // Fitur Laporan Pemeriksaan
     Route::get('/admin/laporan', [LaporanController::class, 'index'])->name('admin.laporan');
     Route::get('/admin/laporan/{id}', [LaporanController::class, 'show'])->name('admin.laporan.show');
+    Route::get('/admin/laporan/{id}/unduh', [LaporanController::class, 'downloadPdf'])->name('admin.laporan.unduh');
 
     // Fitur Data Administrasi
     Route::get('/admin/data-administrasi', [DataAdministrasiController::class, 'index'])->name('admin.administrasi');
@@ -152,6 +153,7 @@ Route::middleware(['auth', 'role:Auditor'])->group(function () {
     Route::get('/auditor/laporan/susun/{id}', [AuditorLaporanController::class, 'create'])->name('auditor.laporan.create');
     Route::post('/auditor/laporan/simpan/{id}', [AuditorLaporanController::class, 'store'])->name('auditor.laporan.store');
     Route::get('/auditor/laporan/{id}', [AuditorLaporanController::class, 'show'])->name('auditor.laporan.show');
+    Route::get('/auditor/laporan/{id}/unduh', [AuditorLaporanController::class, 'downloadPdf'])->name('auditor.laporan.unduh');
 
     // Fitur Notifikasi
     Route::get('/auditor/notifikasi', [AuditorNotifikasiController::class, 'index'])->name('auditor.notifikasi');

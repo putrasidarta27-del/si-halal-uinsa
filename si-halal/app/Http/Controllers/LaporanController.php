@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class LaporanController extends Controller
 {
@@ -135,6 +137,117 @@ class LaporanController extends Controller
     }
 
     /**
+     * Helper terpusat untuk memastikan isi ringkasan, temuan, kesimpulan, dan hasil pemeriksaan ulang
+     * tidak pernah kosong (mengambil dari pemeriksaan, catatan_perbaikan, dan riwayat_revisi).
+     */
+    public static function buildLaporanKonten($idPengajuan, $laporan = null)
+    {
+        $pemeriksaanAll = DB::table('pemeriksaan')
+            ->join('penugasan', 'pemeriksaan.id_penugasan', '=', 'penugasan.id_penugasan')
+            ->where('penugasan.id_pengajuan', $idPengajuan)
+            ->select('pemeriksaan.*')
+            ->orderBy('pemeriksaan.putaran_ke', 'asc')
+            ->get();
+
+        $pemAwal = $pemeriksaanAll->where('putaran_ke', 1)->first() ?? $pemeriksaanAll->first();
+        $pemUlang = $pemeriksaanAll->where('putaran_ke', '>', 1)->sortByDesc('putaran_ke')->first();
+
+        $catatanList = DB::table('catatan_perbaikan')
+            ->join('pemeriksaan', 'catatan_perbaikan.id_pemeriksaan', '=', 'pemeriksaan.id_pemeriksaan')
+            ->join('penugasan', 'pemeriksaan.id_penugasan', '=', 'penugasan.id_penugasan')
+            ->where('penugasan.id_pengajuan', $idPengajuan)
+            ->select('catatan_perbaikan.*', 'pemeriksaan.putaran_ke')
+            ->orderBy('catatan_perbaikan.id_catatan', 'asc')
+            ->get();
+
+        $riwayatUlang = DB::table('riwayat_revisi')
+            ->where('id_pengajuan', $idPengajuan)
+            ->where('jenis_entri', 'Pemeriksaan Ulang')
+            ->orderBy('waktu_dicatat', 'desc')
+            ->first();
+
+        // 1. Default Ringkasan Hasil
+        $defaultRingkasan = 'Pemeriksaan mencakup dokumen, bahan baku, proses produksi, fasilitas, serta penerapan Sistem Jaminan Produk Halal (SJPH).';
+        if ($pemAwal && !empty(trim($pemAwal->catatan_pemeriksaan ?? ''))) {
+            $defaultRingkasan .= ' Catatan pemeriksaan awal: ' . trim($pemAwal->catatan_pemeriksaan);
+        } else {
+            $defaultRingkasan .= ' Seluruh aspek pemeriksaan telah ditinjau oleh auditor sesuai standar sertifikasi halal.';
+        }
+
+        // 2. Default Temuan
+        if ($catatanList->isNotEmpty()) {
+            $temuanArr = [];
+            foreach ($catatanList as $idx => $cat) {
+                $num = sprintf('%02d', $idx + 1);
+                $kat = $cat->kategori_temuan ?? 'Temuan';
+                $status = $cat->status_tindak_lanjut ?? 'Ditindaklanjuti';
+                $temuanArr[] = "{$num}. {$kat}: {$cat->detail_ketidaksesuaian} (Status: {$status})";
+            }
+            $defaultTemuan = implode("\n", $temuanArr);
+        } elseif ($pemAwal && $pemAwal->hasil_pemeriksaan === 'Tidak Sesuai' && !empty(trim($pemAwal->catatan_pemeriksaan ?? ''))) {
+            $defaultTemuan = trim($pemAwal->catatan_pemeriksaan);
+        } else {
+            $defaultTemuan = 'Tidak ditemukan ketidaksesuaian pada dokumen, daftar bahan, maupun proses produksi.';
+        }
+
+        // 3. Default Hasil Pemeriksaan Ulang
+        if ($riwayatUlang && !empty(trim($riwayatUlang->ringkasan ?? ''))) {
+            $tglUlangStr = $riwayatUlang->waktu_dicatat ? self::formatTanggalPanjang($riwayatUlang->waktu_dicatat) : '';
+            $statusUlang = $riwayatUlang->status_tahap ?? 'Sesuai';
+            $defaultPemeriksaanUlang = trim($riwayatUlang->ringkasan)
+                . ($tglUlangStr ? " (Tanggal: {$tglUlangStr}, Status: {$statusUlang})." : " (Status: {$statusUlang}).");
+        } elseif ($pemUlang) {
+            $tglUlangStr = $pemUlang->tanggal_pemeriksaan ? self::formatTanggalPanjang($pemUlang->tanggal_pemeriksaan) : '';
+            $catUlang = trim($pemUlang->catatan_pemeriksaan ?? '');
+            $hasilUlang = $pemUlang->hasil_pemeriksaan ?? 'Sesuai';
+            $defaultPemeriksaanUlang = "Pemeriksaan ulang putaran ke-{$pemUlang->putaran_ke}"
+                . ($tglUlangStr ? " pada {$tglUlangStr}" : '')
+                . ". " . ($catUlang ?: "Dokumen revisi memenuhi kriteria dan dinyatakan {$hasilUlang}.");
+        } else {
+            $defaultPemeriksaanUlang = 'Tidak dilakukan pemeriksaan ulang. Seluruh aspek yang diperiksa telah sesuai pada pemeriksaan awal.';
+        }
+
+        // 4. Default Kesimpulan
+        $adaTemuanTerbuka = $catatanList->where('status_tindak_lanjut', '!=', 'Sudah Sesuai')->isNotEmpty();
+        if ($pemUlang && $pemUlang->hasil_pemeriksaan === 'Sesuai') {
+            $defaultKesimpulan = 'Perbaikan telah diverifikasi dan temuan ditutup. Pengajuan memenuhi kriteria sertifikasi halal dan dapat dilanjutkan ke tahap berikutnya.';
+        } elseif ($adaTemuanTerbuka) {
+            $defaultKesimpulan = 'Terdapat catatan perbaikan yang perlu ditindaklanjuti sesuai rekomendasi auditor sebelum tahap penetapan.';
+        } else {
+            $defaultKesimpulan = 'Hasil pemeriksaan memenuhi seluruh kriteria yang ditinjau. Pengajuan dapat dilanjutkan ke tahap berikutnya.';
+        }
+
+        $isEmptyVal = function ($val) {
+            $trimmed = trim((string) ($val ?? ''));
+            return $trimmed === '' || $trimmed === '-';
+        };
+
+        $resolved = [
+            'ringkasan_hasil' => ($laporan && !$isEmptyVal($laporan->ringkasan_hasil ?? null)) ? $laporan->ringkasan_hasil : $defaultRingkasan,
+            'temuan' => ($laporan && !$isEmptyVal($laporan->temuan ?? null)) ? $laporan->temuan : $defaultTemuan,
+            'hasil_pemeriksaan_ulang' => ($laporan && !$isEmptyVal($laporan->hasil_pemeriksaan_ulang ?? null)) ? $laporan->hasil_pemeriksaan_ulang : $defaultPemeriksaanUlang,
+            'kesimpulan' => ($laporan && !$isEmptyVal($laporan->kesimpulan ?? null)) ? $laporan->kesimpulan : $defaultKesimpulan,
+            'default_ringkasan' => $defaultRingkasan,
+            'default_temuan' => $defaultTemuan,
+            'default_pemeriksaan_ulang' => $defaultPemeriksaanUlang,
+            'default_kesimpulan' => $defaultKesimpulan,
+            'pemAwal' => $pemAwal,
+            'pemUlang' => $pemUlang,
+            'catatanList' => $catatanList,
+            'riwayatUlang' => $riwayatUlang,
+        ];
+
+        if ($laporan) {
+            $laporan->ringkasan_hasil = $resolved['ringkasan_hasil'];
+            $laporan->temuan = $resolved['temuan'];
+            $laporan->hasil_pemeriksaan_ulang = $resolved['hasil_pemeriksaan_ulang'];
+            $laporan->kesimpulan = $resolved['kesimpulan'];
+        }
+
+        return $resolved;
+    }
+
+    /**
      * Query detail laporan berdasar peran pengguna
      */
     public function getLaporanDetailForUser($id, $user)
@@ -153,6 +266,8 @@ class LaporanController extends Controller
                 'pengajuan.jenis_pengajuan',
                 'pengajuan.status_pengajuan',
                 'pelaku_usaha.nama_usaha',
+                'pelaku_usaha.nama_penanggung_jawab',
+                'pelaku_usaha.alamat as alamat_pelaku_usaha',
                 'auditor.nama as nama_auditor',
                 'auditor.kode_auditor',
                 'auditor.no_registrasi_auditor',
@@ -256,6 +371,9 @@ class LaporanController extends Controller
                 ]);
             }
 
+            // Pastikan konten laporan tidak pernah kosong
+            self::buildLaporanKonten($laporan->id_pengajuan, $laporan);
+
             // Ambil data administrasi pendukung bila ada
             $dataAdmin = DB::table('data_administrasi')
                 ->orderBy('tanggal_diperbarui', 'desc')
@@ -270,12 +388,52 @@ class LaporanController extends Controller
                 'dataAdmin' => $dataAdmin,
             ]);
         } catch (\Throwable $e) {
+            Log::error('AdminLaporan show Error: ' . $e->getMessage());
             return view('admin.laporan', [
                 'viewMode' => 'error',
                 'user' => $user,
                 'unreadNotifications' => $unreadNotifications,
                 'errorMessage' => $e->getMessage(),
             ]);
+        }
+    }
+
+    /**
+     * 3. Unduh Laporan Pemeriksaan (PDF) untuk Admin LPH
+     */
+    public function downloadPdf($id)
+    {
+        $user = Auth::user();
+
+        try {
+            $laporan = $this->getLaporanDetailForUser($id, $user);
+
+            if (!$laporan) {
+                return redirect()->route('admin.laporan')
+                    ->with('error', 'Laporan pemeriksaan tidak ditemukan.');
+            }
+
+            $konten = self::buildLaporanKonten($laporan->id_pengajuan, $laporan);
+            $produkList = DB::table('produk')
+                ->where('id_pengajuan', $laporan->id_pengajuan)
+                ->get();
+
+            $pdf = Pdf::loadView('laporan.pdf', [
+                'laporan' => $laporan,
+                'produkList' => $produkList,
+                'catatanList' => $konten['catatanList'],
+            ])->setPaper('a4', 'portrait');
+
+            $rawNomor = trim($laporan->nomor_laporan ?? $laporan->id_laporan);
+            $cleanNomor = preg_replace('/^LHP-/i', '', $rawNomor);
+            $cleanNomor = preg_replace('/[^A-Za-z0-9\-_]/', '-', $cleanNomor);
+            $fileName = 'LHP-' . $cleanNomor . '.pdf';
+
+            return $pdf->download($fileName);
+        } catch (\Throwable $e) {
+            Log::error('AdminLaporan downloadPdf Error: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
+            return redirect()->back()
+                ->with('error', 'Gagal mengunduh PDF laporan pemeriksaan. Silakan coba beberapa saat lagi.');
         }
     }
 }

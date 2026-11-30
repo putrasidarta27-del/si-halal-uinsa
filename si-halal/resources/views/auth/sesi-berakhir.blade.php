@@ -179,36 +179,6 @@
             margin-top: auto;
         }
 
-        .sidebar-help-card {
-            background-color: var(--primary-dark);
-            border-radius: 10px;
-            padding: 14px 16px;
-            display: flex;
-            flex-direction: column;
-            margin-bottom: 12px;
-        }
-
-        .sidebar-help-top {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin-bottom: 6px;
-        }
-
-        .sidebar-help-title {
-            font-size: 12px;
-            font-weight: 600;
-            color: #FFFFFF;
-        }
-
-        .sidebar-help-sub {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 11px;
-            color: #B7CFC1;
-        }
-
         .sidebar-user-card {
             background-color: #FFFFFF;
             border-radius: 8px;
@@ -546,17 +516,6 @@
         </ul>
 
         <div class="sidebar-bottom">
-            <div class="sidebar-help-card">
-                <div class="sidebar-help-top">
-                    <img src="{{ asset('images/icon-help.svg') }}" alt="Bantuan" width="18" height="18">
-                    <span class="sidebar-help-title">Butuh bantuan?</span>
-                </div>
-                <div class="sidebar-help-sub">
-                    <span>Hubungi pengelola sistem</span>
-                    <img src="{{ asset('images/icon-arrow-sm.svg') }}" alt="Arrow" width="16" height="16">
-                </div>
-            </div>
-
             <div class="sidebar-user-card">
                 <div style="width: 32px; height: 32px; border-radius: 50%; overflow: hidden; flex-shrink: 0; display: flex; align-items: center; justify-content: center;">
                     <img src="{{ asset('images/auditor-avatar.svg') }}" alt="Avatar" width="32" height="32">

@@ -160,7 +160,7 @@ CREATE TABLE penugasan (
   tanggal_penugasan TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   catatan_penugasan TEXT NULL,
   status_penugasan  ENUM('Ditugaskan','Selesai') NOT NULL DEFAULT 'Ditugaskan',
-  UNIQUE KEY uq_penugasan_pengajuan (id_pengajuan),
+  UNIQUE KEY uq_penugasan_auditor (id_pengajuan, id_auditor),
   CONSTRAINT fk_tugas_pengajuan FOREIGN KEY (id_pengajuan) REFERENCES pengajuan(id_pengajuan),
   CONSTRAINT fk_tugas_auditor FOREIGN KEY (id_auditor) REFERENCES users(id_user),
   CONSTRAINT fk_tugas_admin FOREIGN KEY (id_admin) REFERENCES users(id_user)

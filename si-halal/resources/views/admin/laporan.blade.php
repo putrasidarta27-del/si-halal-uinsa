@@ -420,10 +420,21 @@
                 <h2>Detail Laporan</h2>
                 <p>Dokumen hasil pemeriksaan yang telah disimpan oleh Auditor.</p>
             </div>
-            <a href="{{ route('admin.laporan') }}" class="btn-table-action" style="padding: 8px 16px; font-size: 12px; text-decoration: none;">
-                ‹ Kembali ke Daftar
-            </a>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <a href="{{ route('admin.laporan') }}" class="btn-table-action" style="padding: 8px 16px; font-size: 12px; text-decoration: none;">
+                    ‹ Kembali ke Daftar
+                </a>
+                <a href="{{ route('admin.laporan.unduh', $laporan->id_laporan) }}" class="btn-table-action" style="padding: 8px 16px; font-size: 12px; text-decoration: none; background-color: #103F35; color: #FFFFFF; border-color: #103F35; font-weight: 600;">
+                    Unduh Laporan (PDF)
+                </a>
+            </div>
         </div>
+
+        @if(session('error'))
+            <div class="alert alert-danger" style="background-color: #FDE8E8; color: #9B1C1C; border: 1px solid #F8B4B4; border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; font-size: 13px;">
+                {{ session('error') }}
+            </div>
+        @endif
 
         <!-- Document Sheet Card -->
         <div class="doc-container">

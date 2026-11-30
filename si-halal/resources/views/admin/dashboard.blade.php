@@ -201,7 +201,6 @@
         <div class="date-badge">
             <img src="{{ asset('images/icon-history.svg') }}" alt="Tanggal" width="16" height="16">
             <span>{{ \Carbon\Carbon::now()->isoFormat('D MMMM Y') }}</span>
-            <img src="{{ asset('images/icon-chevron.svg') }}" alt="Chevron" width="14" height="14">
         </div>
     </div>
 

@@ -849,16 +849,20 @@
                         <table class="clean-table">
                             <thead>
                                 <tr>
-                                    <th style="padding-left: 16px; width: 220px;">Nama Bahan</th>
-                                    <th style="width: 220px;">Merek / Produsen</th>
-                                    <th style="width: 170px;">Jenis Bahan</th>
-                                    <th style="padding-right: 16px;">Keterangan</th>
+                                    <th style="padding-left: 16px; width: 56px;">No</th>
+                                    <th style="width: 240px;">Nama Bahan</th>
+                                    <th style="width: 220px;">Pemasok</th>
+                                    <th style="width: 160px;">Jenis Bahan</th>
+                                    <th style="padding-right: 16px;">Status Halal</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @forelse ($bahanList as $b)
+                                @forelse ($bahanList as $idx => $b)
                                     <tr>
-                                        <td style="padding-left: 16px; font-weight: 600; color: #203B2E;">
+                                        <td style="padding-left: 16px; color: #6A7C70; font-weight: 500;">
+                                            {{ $idx + 1 }}
+                                        </td>
+                                        <td style="font-weight: 600; color: #203B2E;">
                                             {{ $b->nama_bahan }}
                                         </td>
                                         <td style="color: #4A5B50;">
@@ -883,14 +887,33 @@
                                                 {{ $b->jenis_bahan ?? '-' }}
                                             </span>
                                         </td>
-                                        <td style="padding-right: 16px; color: #7B8B7F; font-size: 11px;">
-                                            {{ $b->keterangan ?? '-' }}
+                                        <td style="padding-right: 16px;">
+                                            @php
+                                                $ket = trim((string) ($b->keterangan ?? ''));
+                                                $ketLower = mb_strtolower($ket);
+                                                if (($pengajuan->status_pengajuan ?? '') === 'Selesai' || str_contains($ketLower, 'sesuai') || str_contains($ketLower, 'halal terverifikasi')) {
+                                                    $statusText = 'Sesuai';
+                                                    $statusBg = '#EDF5EE';
+                                                    $statusColor = '#1B6B46';
+                                                } elseif (str_contains($ketLower, 'perlu') || str_contains($ketLower, 'tidak')) {
+                                                    $statusText = 'Perlu Verifikasi';
+                                                    $statusBg = '#FAF2DE';
+                                                    $statusColor = '#89661E';
+                                                } else {
+                                                    $statusText = 'Menunggu Verifikasi';
+                                                    $statusBg = '#FAF2DE';
+                                                    $statusColor = '#89661E';
+                                                }
+                                            @endphp
+                                            <span style="display: inline-block; padding: 3px 9px; border-radius: 6px; font-size: 10px; font-weight: 600; background-color: {{ $statusBg }}; color: {{ $statusColor }};">
+                                                {{ $statusText }}
+                                            </span>
                                         </td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="4" style="text-align: center; padding: 24px; color: #7B8B7F; font-size: 12px;">
-                                            Belum ada data bahan yang didaftarkan.
+                                        <td colspan="5" style="text-align: center; padding: 24px; color: #7B8B7F; font-size: 12px;">
+                                            Belum ada bahan
                                         </td>
                                     </tr>
                                 @endforelse
@@ -1198,54 +1221,117 @@
 
             <!-- CARD 3: DATA BAHAN -->
             <div class="form-card">
-                <div class="form-card-header">
-                    <h3>3. Data Bahan</h3>
-                    <p>Bahan baku atau bahan penolong yang digunakan dalam komposisi produk</p>
+                <div class="form-card-header" style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                    <div>
+                        <h3>3. Data Bahan</h3>
+                        <p>Daftar bahan baku, penolong, atau tambahan yang digunakan dalam produk (minimal 1 baris). Status halal awal bersifat menunggu verifikasi Auditor.</p>
+                    </div>
+                    <button type="button" id="btnTambahBahan" class="btn-action-secondary" style="padding: 8px 14px; font-size: 12px; font-weight: 600; color: #103F35; border-color: #103F35;">
+                        + Tambah Bahan
+                    </button>
                 </div>
 
-                <div class="form-grid-2">
-                    <div class="form-group">
-                        <label class="form-label">Nama Bahan <span class="required-star">*</span></label>
-                        <input type="text" name="nama_bahan" class="form-input @error('nama_bahan') is-invalid @enderror" value="{{ old('nama_bahan', $bahan->nama_bahan ?? '') }}" placeholder="Contoh: Pisang Kepok Segar" required>
-                        @error('nama_bahan') <span class="invalid-feedback">{{ $message }}</span> @enderror
+                @error('bahan')
+                    <div style="background-color: #FEF2F2; border: 1px solid #FCA5A5; color: #991B1B; padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 12px;">
+                        {{ $message }}
                     </div>
+                @enderror
 
-                    <div class="form-group">
-                        <label class="form-label">Merek / Produsen</label>
-                        <input type="text" name="merek_produsen" class="form-input @error('merek_produsen') is-invalid @enderror" value="{{ old('merek_produsen', $bahan->merek_produsen ?? '') }}" placeholder="Contoh: Petani lokal / PT Boga Halal">
-                        @error('merek_produsen') <span class="invalid-feedback">{{ $message }}</span> @enderror
-                    </div>
-                </div>
+                @php
+                    $oldBahan = old('bahan');
+                    if (is_array($oldBahan) && count($oldBahan) > 0) {
+                        $initialBahanRows = collect($oldBahan)->values();
+                    } elseif (isset($bahanList) && $bahanList->isNotEmpty()) {
+                        $initialBahanRows = $bahanList->map(function ($item) {
+                            return [
+                                'id_bahan' => $item->id_bahan,
+                                'nama_bahan' => $item->nama_bahan,
+                                'merek_produsen' => $item->merek_produsen,
+                                'jenis_bahan' => $item->jenis_bahan ?? 'Bahan Baku',
+                                'keterangan' => $item->keterangan ?? 'Menunggu Verifikasi',
+                            ];
+                        })->values();
+                    } else {
+                        $initialBahanRows = collect([[
+                            'id_bahan' => '',
+                            'nama_bahan' => '',
+                            'merek_produsen' => '',
+                            'jenis_bahan' => 'Bahan Baku',
+                            'keterangan' => 'Menunggu Verifikasi',
+                        ]]);
+                    }
+                @endphp
 
-                <div class="form-grid-2">
-                    <div class="form-group">
-                        <label class="form-label">Jenis Bahan <span class="required-star">*</span></label>
+                <div id="bahanRowsContainer" style="display: flex; flex-direction: column; gap: 12px;">
+                    @foreach ($initialBahanRows as $idx => $row)
                         @php
-                            $jenisBahanList = config('pilihan.jenis_bahan', ['Bahan Baku', 'Bahan Penolong', 'Bahan Tambahan', 'Lainnya']);
-                            $oldJenisBahanVal = old('jenis_bahan', $bahan->jenis_bahan ?? 'Bahan Baku');
-                            $isJenisBahanCustom = !empty($oldJenisBahanVal) && !in_array($oldJenisBahanVal, $jenisBahanList);
-                            if ($isJenisBahanCustom && $oldJenisBahanVal !== 'Lainnya') {
-                                array_unshift($jenisBahanList, $oldJenisBahanVal);
+                            $rowId = $row['id_bahan'] ?? '';
+                            $rowNama = $row['nama_bahan'] ?? '';
+                            $rowPemasok = $row['merek_produsen'] ?? '';
+                            $rowJenis = $row['jenis_bahan'] ?? 'Bahan Baku';
+                            $rowKet = trim((string) ($row['keterangan'] ?? 'Menunggu Verifikasi'));
+                            $ketLower = mb_strtolower($rowKet);
+
+                            if (($pengajuan->status_pengajuan ?? '') === 'Selesai' || str_contains($ketLower, 'sesuai') || str_contains($ketLower, 'halal terverifikasi')) {
+                                $badgeLabel = 'Sesuai';
+                                $badgeBg = '#EDF5EE';
+                                $badgeColor = '#1B6B46';
+                            } elseif (str_contains($ketLower, 'perlu') || str_contains($ketLower, 'tidak')) {
+                                $badgeLabel = 'Perlu Verifikasi';
+                                $badgeBg = '#FAF2DE';
+                                $badgeColor = '#89661E';
+                            } else {
+                                $badgeLabel = 'Menunggu Verifikasi';
+                                $badgeBg = '#FAF2DE';
+                                $badgeColor = '#89661E';
                             }
                         @endphp
-                        <select name="jenis_bahan" id="jenis_bahan_select" class="form-select @error('jenis_bahan') is-invalid @enderror" required>
-                            <option value="">-- Pilih Jenis Bahan --</option>
-                            @foreach ($jenisBahanList as $jb)
-                                <option value="{{ $jb }}" {{ $oldJenisBahanVal === $jb ? 'selected' : '' }}>{{ $jb }}</option>
-                            @endforeach
-                        </select>
-                        <div id="jenis_bahan_custom_wrap" style="display: {{ $oldJenisBahanVal === 'Lainnya' ? 'block' : 'none' }}; margin-top: 6px;">
-                            <input type="text" name="jenis_bahan_custom" id="jenis_bahan_custom" class="form-input @error('jenis_bahan_custom') is-invalid @enderror" value="{{ old('jenis_bahan_custom') }}" placeholder="Ketik jenis bahan lainnya...">
-                            @error('jenis_bahan_custom') <span class="invalid-feedback">{{ $message }}</span> @enderror
-                        </div>
-                        @error('jenis_bahan') <span class="invalid-feedback">{{ $message }}</span> @enderror
-                    </div>
+                        <div class="bahan-row-item" style="border: 1px solid #E3EAE5; border-radius: 8px; padding: 14px 16px; background-color: #FAFDFB;">
+                            <input type="hidden" name="bahan[{{ $idx }}][id_bahan]" value="{{ $rowId }}">
+                            <input type="hidden" name="bahan[{{ $idx }}][keterangan]" value="{{ $rowKet ?: 'Menunggu Verifikasi' }}">
 
-                    <div class="form-group">
-                        <label class="form-label">Keterangan Bahan</label>
-                        <input type="text" name="keterangan_bahan" class="form-input @error('keterangan_bahan') is-invalid @enderror" value="{{ old('keterangan_bahan', $bahan->keterangan ?? '') }}" placeholder="Contoh: Bahan utama tanpa bahan pengawet sintetis">
-                        @error('keterangan_bahan') <span class="invalid-feedback">{{ $message }}</span> @enderror
-                    </div>
+                            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <span class="bahan-row-number" style="font-size: 11px; font-weight: 700; color: #103F35; background-color: #EBF2EC; padding: 2px 8px; border-radius: 4px;">
+                                        Bahan #{{ $idx + 1 }}
+                                    </span>
+                                    <span style="display: inline-block; padding: 2px 8px; border-radius: 5px; font-size: 10px; font-weight: 600; background-color: {{ $badgeBg }}; color: {{ $badgeColor }};">
+                                        {{ $badgeLabel }}
+                                    </span>
+                                </div>
+                                <button type="button" class="btn-hapus-bahan" onclick="removeBahanRow(this)" style="background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; border-radius: 5px; padding: 4px 10px; font-size: 11px; font-weight: 500; cursor: pointer;">
+                                    Hapus
+                                </button>
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: 1.4fr 1.2fr 1fr; gap: 12px;">
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label class="form-label">Nama Bahan <span class="required-star">*</span></label>
+                                    <input type="text" name="bahan[{{ $idx }}][nama_bahan]" class="form-input @error("bahan.{$idx}.nama_bahan") is-invalid @enderror" value="{{ $rowNama }}" placeholder="Contoh: Pisang Kepok Segar" required>
+                                    @error("bahan.{$idx}.nama_bahan")
+                                        <span class="invalid-feedback">{{ $message }}</span>
+                                    @enderror
+                                </div>
+
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label class="form-label">Pemasok</label>
+                                    <input type="text" name="bahan[{{ $idx }}][merek_produsen]" class="form-input @error("bahan.{$idx}.merek_produsen") is-invalid @enderror" value="{{ $rowPemasok }}" placeholder="Contoh: Petani lokal / PT Boga Halal">
+                                    @error("bahan.{$idx}.merek_produsen")
+                                        <span class="invalid-feedback">{{ $message }}</span>
+                                    @enderror
+                                </div>
+
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label class="form-label">Jenis Bahan</label>
+                                    <select name="bahan[{{ $idx }}][jenis_bahan]" class="form-select">
+                                        <option value="Bahan Baku" {{ $rowJenis === 'Bahan Baku' ? 'selected' : '' }}>Bahan Baku</option>
+                                        <option value="Bahan Penolong" {{ $rowJenis === 'Bahan Penolong' ? 'selected' : '' }}>Bahan Penolong</option>
+                                        <option value="Bahan Tambahan" {{ $rowJenis === 'Bahan Tambahan' ? 'selected' : '' }}>Bahan Tambahan</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             </div>
 
@@ -1373,7 +1459,101 @@
         setupDropdownLainnya('kota_provinsi_select', 'kota_provinsi_custom_wrap', 'kota_provinsi_custom');
         setupDropdownLainnya('jenis_usaha_select', 'jenis_usaha_custom_wrap', 'jenis_usaha_custom');
         setupDropdownLainnya('jenis_produk_select', 'jenis_produk_custom_wrap', 'jenis_produk_custom');
-        setupDropdownLainnya('jenis_bahan_select', 'jenis_bahan_custom_wrap', 'jenis_bahan_custom');
+
+        // Manajemen Daftar Bahan Dinamis
+        const bahanContainer = document.getElementById('bahanRowsContainer');
+        const btnTambahBahan = document.getElementById('btnTambahBahan');
+
+        function refreshBahanIndices() {
+            if (!bahanContainer) return;
+            const rows = bahanContainer.querySelectorAll('.bahan-row-item');
+            rows.forEach((row, idx) => {
+                const numEl = row.querySelector('.bahan-row-number');
+                if (numEl) numEl.textContent = 'Bahan #' + (idx + 1);
+
+                const idInput = row.querySelector('input[name$="[id_bahan]"]');
+                const ketInput = row.querySelector('input[name$="[keterangan]"]');
+                const namaInput = row.querySelector('input[name$="[nama_bahan]"]');
+                const pemasokInput = row.querySelector('input[name$="[merek_produsen]"]');
+                const jenisSelect = row.querySelector('select[name$="[jenis_bahan]"]');
+
+                if (idInput) idInput.name = `bahan[${idx}][id_bahan]`;
+                if (ketInput) ketInput.name = `bahan[${idx}][keterangan]`;
+                if (namaInput) namaInput.name = `bahan[${idx}][nama_bahan]`;
+                if (pemasokInput) pemasokInput.name = `bahan[${idx}][merek_produsen]`;
+                if (jenisSelect) jenisSelect.name = `bahan[${idx}][jenis_bahan]`;
+
+                const btnHapus = row.querySelector('.btn-hapus-bahan');
+                if (btnHapus) {
+                    const disabled = rows.length <= 1;
+                    btnHapus.disabled = disabled;
+                    btnHapus.style.opacity = disabled ? '0.45' : '1';
+                    btnHapus.style.cursor = disabled ? 'not-allowed' : 'pointer';
+                }
+            });
+        }
+
+        if (btnTambahBahan && bahanContainer) {
+            btnTambahBahan.addEventListener('click', function () {
+                const idx = bahanContainer.querySelectorAll('.bahan-row-item').length;
+                const rowHtml = `
+                    <div class="bahan-row-item" style="border: 1px solid #E3EAE5; border-radius: 8px; padding: 14px 16px; background-color: #FAFDFB;">
+                        <input type="hidden" name="bahan[${idx}][id_bahan]" value="">
+                        <input type="hidden" name="bahan[${idx}][keterangan]" value="Menunggu Verifikasi">
+
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <span class="bahan-row-number" style="font-size: 11px; font-weight: 700; color: #103F35; background-color: #EBF2EC; padding: 2px 8px; border-radius: 4px;">
+                                    Bahan #${idx + 1}
+                                </span>
+                                <span style="display: inline-block; padding: 2px 8px; border-radius: 5px; font-size: 10px; font-weight: 600; background-color: #FAF2DE; color: #89661E;">
+                                    Menunggu Verifikasi
+                                </span>
+                            </div>
+                            <button type="button" class="btn-hapus-bahan" onclick="removeBahanRow(this)" style="background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; border-radius: 5px; padding: 4px 10px; font-size: 11px; font-weight: 500; cursor: pointer;">
+                                Hapus
+                            </button>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1.4fr 1.2fr 1fr; gap: 12px;">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label">Nama Bahan <span class="required-star">*</span></label>
+                                <input type="text" name="bahan[${idx}][nama_bahan]" class="form-input" value="" placeholder="Contoh: Gula Pasir Putih" required>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label">Pemasok</label>
+                                <input type="text" name="bahan[${idx}][merek_produsen]" class="form-input" value="" placeholder="Contoh: PT Sugar Group">
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label">Jenis Bahan</label>
+                                <select name="bahan[${idx}][jenis_bahan]" class="form-select">
+                                    <option value="Bahan Baku" selected>Bahan Baku</option>
+                                    <option value="Bahan Penolong">Bahan Penolong</option>
+                                    <option value="Bahan Tambahan">Bahan Tambahan</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                bahanContainer.insertAdjacentHTML('beforeend', rowHtml);
+                refreshBahanIndices();
+            });
+
+            refreshBahanIndices();
+        }
+
+        window.removeBahanRow = function (btn) {
+            if (!bahanContainer) return;
+            const rows = bahanContainer.querySelectorAll('.bahan-row-item');
+            if (rows.length <= 1) return;
+            const row = btn.closest('.bahan-row-item');
+            if (row) {
+                row.remove();
+                refreshBahanIndices();
+            }
+        };
     });
 </script>
 @endsection

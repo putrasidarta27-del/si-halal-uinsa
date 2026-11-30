@@ -398,7 +398,16 @@
                                         @endif
                                     </td>
                                     <td style="font-size: 11px; color: #203B2E; font-weight: {{ !empty($p->nama_auditor) ? '600' : '400' }};">
-                                        {{ $p->nama_auditor ?? 'Belum dipilih' }}
+                                        @if (!empty($p->nama_auditor))
+                                            {{ $p->nama_auditor }}
+                                            @if (($p->total_auditor ?? 1) > 1)
+                                                <span style="font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 4px; background-color: #EDF5EE; color: #103F35; margin-left: 4px; white-space: nowrap; display: inline-block;">
+                                                    {{ $p->total_auditor }} auditor
+                                                </span>
+                                            @endif
+                                        @else
+                                            Belum dipilih
+                                        @endif
                                     </td>
                                     <td>
                                         @php
@@ -753,72 +762,79 @@
             <!-- Right Column: Form Pilih Auditor -->
             <div>
                 <div class="card" style="padding: 24px;">
-                    <div style="margin-bottom: 18px;">
-                        <h3 style="font-size: 15px; font-weight: 600; color: #203B2E;">Pilih Auditor</h3>
-                        <p style="font-size: 11px; color: #6A7C70; margin-top: 2px;">Pilih auditor yang sesuai untuk pengajuan ini.</p>
+                    <div style="margin-bottom: 18px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                        <div>
+                            <h3 style="font-size: 15px; font-weight: 600; color: #203B2E;">Pilih Auditor</h3>
+                            <p style="font-size: 11px; color: #6A7C70; margin-top: 2px;">Pilih satu atau lebih auditor yang sesuai untuk pengajuan ini.</p>
+                        </div>
+                        <span id="selected_counter_badge" style="background-color: #EDF5EE; color: #103F35; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 6px;">
+                            1 auditor dipilih
+                        </span>
                     </div>
 
                     <form id="form_simpan_penugasan" action="{{ route('admin.penugasan.store', $pengajuan->id_pengajuan) }}" method="POST">
                         @csrf
 
-                        <!-- Dropdown Auditor -->
-                        <div style="margin-bottom: 20px;">
-                            <label style="display: block; font-size: 11px; font-weight: 600; color: #203B2E; margin-bottom: 6px;">
-                                Auditor *
+                        <!-- Petunjuk Pemilihan Multi-Auditor -->
+                        <div style="margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between;">
+                            <label style="font-size: 11px; font-weight: 600; color: #203B2E;">
+                                Daftar Auditor Tersedia *
                             </label>
+                            <span style="font-size: 11px; color: #7B8B7F;">(Centang satu atau lebih)</span>
+                        </div>
 
-                            <select id="select_auditor" name="id_auditor" class="form-select" style="width: 100%; height: 42px; border: 1px solid #D5DFD8; border-radius: 7px; padding: 0 14px; font-size: 12px; color: #203B2E;" onchange="updateAuditorCard(this)" required>
-                                @foreach ($auditors as $aud)
-                                    <option value="{{ $aud->id_user }}"
+                        <!-- Daftar Auditor Checkbox List -->
+                        <div style="display: flex; flex-direction: column; gap: 10px; max-height: 380px; overflow-y: auto; padding-right: 4px; margin-bottom: 20px;">
+                            @foreach ($auditors as $aud)
+                                @php
+                                    $isSelected = (is_array(old('id_auditor')) && in_array($aud->id_user, old('id_auditor'))) || (!old('id_auditor') && $loop->first);
+                                @endphp
+                                <label class="auditor-select-item" id="auditor_item_{{ $aud->id_user }}" style="display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1.5px solid {{ $isSelected ? '#103F35' : '#E3EAE5' }}; background-color: {{ $isSelected ? '#F8FCF9' : '#FFFFFF' }}; border-radius: 8px; cursor: pointer; transition: all 0.15s ease;">
+                                    <input type="checkbox" name="id_auditor[]" value="{{ $aud->id_user }}"
+                                        class="auditor-checkbox"
+                                        data-id="{{ $aud->id_user }}"
                                         data-nama="{{ $aud->nama }}"
-                                        data-kode="{{ $aud->kode_auditor ?? 'AUD-001' }}"
+                                        data-kode="{{ $aud->kode_auditor ?? 'AUD-' . str_pad($aud->id_user, 3, '0', STR_PAD_LEFT) }}"
                                         data-keahlian="{{ $aud->keahlian ?? '-' }}"
                                         data-ketersediaan="{{ $aud->ketersediaan ?? 'Tersedia' }}"
                                         data-email="{{ $aud->email }}"
                                         data-beban="{{ $aud->beban_tugas_aktif ?? 0 }}"
-                                        {{ old('id_auditor') == $aud->id_user ? 'selected' : '' }}>
-                                        {{ $aud->nama }}
-                                    </option>
-                                @endforeach
-                            </select>
+                                        onchange="handleAuditorCheck(this)"
+                                        style="margin-top: 3px; width: 16px; height: 16px; accent-color: #103F35; cursor: pointer;"
+                                        {{ $isSelected ? 'checked' : '' }}>
+                                    
+                                    <div style="flex: 1;">
+                                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                                            <span style="font-size: 13px; font-weight: 700; color: #203B2E;">{{ $aud->nama }}</span>
+                                            <span style="font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 4px; background-color: #EDF5EE; color: #103F35;">
+                                                {{ $aud->ketersediaan ?? 'Tersedia' }}
+                                            </span>
+                                        </div>
+
+                                        <div style="display: flex; align-items: center; gap: 8px; font-size: 11px; color: #6A7C70; margin-top: 4px; flex-wrap: wrap;">
+                                            <span><strong>ID:</strong> {{ $aud->kode_auditor ?? 'AUD-' . str_pad($aud->id_user, 3, '0', STR_PAD_LEFT) }}</span>
+                                            <span>•</span>
+                                            <span><strong>Keahlian:</strong> {{ $aud->keahlian ?? '-' }}</span>
+                                            <span>•</span>
+                                            <span><strong>Beban:</strong> {{ $aud->beban_tugas_aktif ?? 0 }} aktif</span>
+                                        </div>
+
+                                        <div style="font-size: 11px; color: #7B8B7F; margin-top: 3px;">
+                                            {{ $aud->email }}
+                                        </div>
+                                    </div>
+                                </label>
+                            @endforeach
                         </div>
 
-                        <!-- Card Profil Auditor Dinamis -->
-                        <div id="box_profil_auditor" style="background-color: #F8FAF9; border: 1px solid #E3EAE5; border-radius: 8px; padding: 18px 20px; margin-bottom: 22px;">
-                            <div style="font-size: 11px; color: #7B8B7F; margin-bottom: 4px;">Profil Auditor</div>
-                            <div id="prof_nama" style="font-size: 14px; font-weight: 700; color: #203B2E; margin-bottom: 14px;">
-                                {{ $auditors->first()->nama ?? 'Dr. Ahmad Fauzi, M.Si.' }}
+                        <!-- Card Ringkasan Profil Auditor yang Dipilih -->
+                        <div id="box_profil_auditor" style="background-color: #F8FAF9; border: 1px solid #E3EAE5; border-radius: 8px; padding: 16px 18px; margin-bottom: 22px;">
+                            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+                                <div style="font-size: 11px; font-weight: 600; color: #7B8B7F;">Auditor yang Dipilih</div>
+                                <span id="summary_count_text" style="font-size: 11px; font-weight: 600; color: #103F35;">1 auditor</span>
                             </div>
-
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
-                                <div>
-                                    <div style="font-size: 10px; color: #7B8B7F;">ID auditor</div>
-                                    <div id="prof_kode" style="font-size: 12px; font-weight: 600; color: #203B2E; margin-top: 2px;">
-                                        {{ $auditors->first()->kode_auditor ?? 'AUD-001' }}
-                                    </div>
-                                </div>
-                                <div>
-                                    <div style="font-size: 10px; color: #7B8B7F;">Ketersediaan</div>
-                                    <div id="prof_ketersediaan" style="font-size: 12px; font-weight: 600; color: #203B2E; margin-top: 2px;">
-                                        {{ $auditors->first()->ketersediaan ?? 'Tersedia' }}
-                                    </div>
-                                </div>
-                                <div>
-                                    <div style="font-size: 10px; color: #7B8B7F;">Keahlian</div>
-                                    <div id="prof_keahlian" style="font-size: 12px; font-weight: 600; color: #203B2E; margin-top: 2px;">
-                                        {{ $auditors->first()->keahlian ?? 'Teknologi pangan' }}
-                                    </div>
-                                </div>
-                                <div>
-                                    <div style="font-size: 10px; color: #7B8B7F;">Beban tugas aktif</div>
-                                    <div id="prof_beban" style="font-size: 12px; font-weight: 600; color: #203B2E; margin-top: 2px;">
-                                        {{ $auditors->first()->beban_tugas_aktif ?? 2 }} pengajuan
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div style="font-size: 11px; color: #6A7C70; border-top: 1px solid #EDF1EA; padding-top: 10px;">
-                                <span id="prof_email">{{ $auditors->first()->email ?? 'ahmad.fauzi@contoh.id' }}</span>
+                            <div id="selected_auditors_chips" style="display: flex; flex-direction: column; gap: 8px;">
+                                <!-- Rendered dynamically by JavaScript -->
                             </div>
                         </div>
 
@@ -869,14 +885,14 @@
 
                     <div>
                         <div style="font-size: 11px; color: #7B8B7F;">Auditor yang dipilih</div>
-                        <div id="modal_auditor_name" style="font-size: 13px; font-weight: 700; color: #103F35; margin-top: 2px;">
+                        <div id="modal_auditor_name" style="font-size: 13px; font-weight: 700; color: #103F35; margin-top: 4px; display: flex; flex-direction: column; gap: 4px;">
                             {{ $auditors->first()->nama ?? 'Dr. Ahmad Fauzi, M.Si.' }} • {{ $auditors->first()->kode_auditor ?? 'AUD-001' }}
                         </div>
                     </div>
                 </div>
 
                 <div style="font-size: 11px; color: #7B8B7F; line-height: 1.5; margin-bottom: 24px;">
-                    Pembayaran Terverifikasi. Setelah disimpan, status berubah menjadi Ditugaskan dan notifikasi dikirim kepada auditor.
+                    Pembayaran Terverifikasi. Setelah disimpan, status berubah menjadi Ditugaskan dan notifikasi dikirim kepada masing-masing auditor terpilih.
                 </div>
 
                 <div style="display: flex; align-items: center; justify-content: flex-end; gap: 12px;">
@@ -1059,42 +1075,57 @@
                         <p style="font-size: 11px; color: #6A7C70; margin-top: 2px;">Status penugasan: Ditugaskan</p>
                     </div>
 
-                    <!-- Profil Box -->
-                    <div style="background-color: #F8FAF9; border: 1px solid #E3EAE5; border-radius: 8px; padding: 18px 20px; margin-bottom: 22px;">
-                        <div style="font-size: 15px; font-weight: 700; color: #203B2E; margin-bottom: 14px;">
-                            {{ $auditorUser->nama }}
-                        </div>
+                    <!-- Profil Box Auditor yang Ditugaskan -->
+                    <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 22px;">
+                        @foreach ($penugasanList ?? [$penugasan] as $tugasItem)
+                            <div style="background-color: #F8FAF9; border: 1px solid #E3EAE5; border-radius: 8px; padding: 16px 18px;">
+                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;">
+                                    <div style="font-size: 14px; font-weight: 700; color: #203B2E;">
+                                        {{ $tugasItem->nama_auditor ?? $tugasItem->nama ?? $auditorUser->nama }}
+                                    </div>
+                                    @if(isset($penugasanList) && $penugasanList->count() > 1)
+                                        <span style="font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 4px; background-color: #EDF5EE; color: #103F35;">
+                                            Auditor {{ $loop->iteration }}
+                                        </span>
+                                    @else
+                                        <span style="font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 4px; background-color: #EDF5EE; color: #103F35;">
+                                            Auditor Utama
+                                        </span>
+                                    @endif
+                                </div>
 
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
-                            <div>
-                                <div style="font-size: 10px; color: #7B8B7F;">ID auditor</div>
-                                <div style="font-size: 12px; font-weight: 600; color: #203B2E; margin-top: 2px;">
-                                    {{ $auditorUser->kode_auditor ?? 'AUD-001' }}
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-bottom: 10px;">
+                                    <div>
+                                        <div style="font-size: 10px; color: #7B8B7F;">ID auditor</div>
+                                        <div style="font-size: 12px; font-weight: 600; color: #203B2E; margin-top: 2px;">
+                                            {{ $tugasItem->kode_auditor ?? 'AUD-' . str_pad($tugasItem->id_auditor_user ?? $tugasItem->id_auditor, 3, '0', STR_PAD_LEFT) }}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div style="font-size: 10px; color: #7B8B7F;">Status auditor</div>
+                                        <div style="font-size: 12px; font-weight: 600; color: #203B2E; margin-top: 2px;">
+                                            Aktif
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div style="font-size: 10px; color: #7B8B7F;">Keahlian</div>
+                                        <div style="font-size: 12px; font-weight: 600; color: #203B2E; margin-top: 2px;">
+                                            {{ $tugasItem->keahlian ?? 'Teknologi pangan' }}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div style="font-size: 10px; color: #7B8B7F;">Beban tugas aktif</div>
+                                        <div style="font-size: 12px; font-weight: 600; color: #203B2E; margin-top: 2px;">
+                                            {{ $tugasItem->beban_tugas_aktif ?? 0 }} pengajuan
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
-                            <div>
-                                <div style="font-size: 10px; color: #7B8B7F;">Status auditor</div>
-                                <div style="font-size: 12px; font-weight: 600; color: #203B2E; margin-top: 2px;">
-                                    Aktif
-                                </div>
-                            </div>
-                            <div>
-                                <div style="font-size: 10px; color: #7B8B7F;">Keahlian</div>
-                                <div style="font-size: 12px; font-weight: 600; color: #203B2E; margin-top: 2px;">
-                                    {{ $auditorUser->keahlian ?? 'Teknologi pangan' }}
-                                </div>
-                            </div>
-                            <div>
-                                <div style="font-size: 10px; color: #7B8B7F;">Beban tugas aktif</div>
-                                <div style="font-size: 12px; font-weight: 600; color: #203B2E; margin-top: 2px;">
-                                    {{ $bebanTugasAuditor }} pengajuan
-                                </div>
-                            </div>
-                        </div>
 
-                        <div style="font-size: 11px; color: #6A7C70; border-top: 1px solid #EDF1EA; padding-top: 10px;">
-                            {{ $auditorUser->email }}
-                        </div>
+                                <div style="font-size: 11px; color: #6A7C70; border-top: 1px solid #EDF1EA; padding-top: 8px;">
+                                    {{ $tugasItem->email_auditor ?? $tugasItem->email ?? $auditorUser->email }}
+                                </div>
+                            </div>
+                        @endforeach
                     </div>
 
                     <!-- Catatan Penugasan -->
@@ -1154,39 +1185,80 @@
 
 @section('extra-js')
 <script>
-    function updateAuditorCard(selectEl) {
-        const opt = selectEl.options[selectEl.selectedIndex];
-        if (!opt) return;
+    function handleAuditorCheck(checkbox) {
+        const card = document.getElementById('auditor_item_' + checkbox.value);
+        if (card) {
+            if (checkbox.checked) {
+                card.style.borderColor = '#103F35';
+                card.style.backgroundColor = '#F8FCF9';
+            } else {
+                card.style.borderColor = '#E3EAE5';
+                card.style.backgroundColor = '#FFFFFF';
+            }
+        }
+        updateSelectedAuditorsSummary();
+    }
 
-        const nama = opt.getAttribute('data-nama');
-        const kode = opt.getAttribute('data-kode');
-        const keahlian = opt.getAttribute('data-keahlian');
-        const ketersediaan = opt.getAttribute('data-ketersediaan');
-        const email = opt.getAttribute('data-email');
-        const beban = opt.getAttribute('data-beban');
+    function updateSelectedAuditorsSummary() {
+        const checkedBoxes = document.querySelectorAll('.auditor-checkbox:checked');
+        const count = checkedBoxes.length;
 
-        const elNama = document.getElementById('prof_nama');
-        const elKode = document.getElementById('prof_kode');
-        const elKeahlian = document.getElementById('prof_keahlian');
-        const elKetersediaan = document.getElementById('prof_ketersediaan');
-        const elEmail = document.getElementById('prof_email');
-        const elBeban = document.getElementById('prof_beban');
-        const elModalName = document.getElementById('modal_auditor_name');
+        const badge = document.getElementById('selected_counter_badge');
+        const countText = document.getElementById('summary_count_text');
+        const chipsContainer = document.getElementById('selected_auditors_chips');
+        const modalContainer = document.getElementById('modal_auditor_name');
 
-        if (elNama) elNama.textContent = nama;
-        if (elKode) elKode.textContent = kode;
-        if (elKeahlian) elKeahlian.textContent = keahlian;
-        if (elKetersediaan) elKetersediaan.textContent = ketersediaan;
-        if (elEmail) elEmail.textContent = email;
-        if (elBeban) elBeban.textContent = beban + ' pengajuan';
-        if (elModalName) elModalName.textContent = nama + ' • ' + kode;
+        if (badge) badge.textContent = count + ' auditor dipilih';
+        if (countText) countText.textContent = count + ' auditor';
+
+        if (chipsContainer) {
+            if (count === 0) {
+                chipsContainer.innerHTML = '<div style="font-size: 12px; color: #DC2626; padding: 6px 0;">Belum ada auditor yang dipilih. Centang minimal satu auditor di atas.</div>';
+            } else {
+                let html = '';
+                checkedBoxes.forEach((cb, idx) => {
+                    const nama = cb.getAttribute('data-nama');
+                    const kode = cb.getAttribute('data-kode');
+                    const keahlian = cb.getAttribute('data-keahlian');
+                    const beban = cb.getAttribute('data-beban');
+                    const email = cb.getAttribute('data-email');
+
+                    html += `
+                        <div style="background-color: #FFFFFF; border: 1px solid #E3EAE5; border-radius: 6px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                            <div>
+                                <div style="font-size: 13px; font-weight: 700; color: #203B2E;">${idx + 1}. ${nama} <span style="font-size: 11px; font-weight: 500; color: #6A7C70;">(${kode})</span></div>
+                                <div style="font-size: 11px; color: #7B8B7F; margin-top: 2px;">Keahlian: ${keahlian} • Beban: ${beban} aktif • ${email}</div>
+                            </div>
+                            <span style="font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 4px; background-color: #EDF5EE; color: #103F35; white-space: nowrap;">Terpilih</span>
+                        </div>
+                    `;
+                });
+                chipsContainer.innerHTML = html;
+            }
+        }
+
+        if (modalContainer) {
+            if (count === 0) {
+                modalContainer.innerHTML = '<span style="color: #DC2626;">Belum ada auditor dipilih!</span>';
+            } else {
+                let modalHtml = '';
+                checkedBoxes.forEach((cb, idx) => {
+                    const nama = cb.getAttribute('data-nama');
+                    const kode = cb.getAttribute('data-kode');
+                    modalHtml += `<div>${idx + 1}. ${nama} • ${kode}</div>`;
+                });
+                modalContainer.innerHTML = modalHtml;
+            }
+        }
     }
 
     function openConfirmModal() {
-        const select = document.getElementById('select_auditor');
-        if (select) {
-            updateAuditorCard(select);
+        const checkedBoxes = document.querySelectorAll('.auditor-checkbox:checked');
+        if (checkedBoxes.length === 0) {
+            alert('Silakan pilih minimal satu auditor terlebih dahulu.');
+            return;
         }
+        updateSelectedAuditorsSummary();
         const modal = document.getElementById('modal_konfirmasi');
         if (modal) modal.style.display = 'flex';
     }
@@ -1197,8 +1269,20 @@
     }
 
     function submitPenugasanForm() {
+        const checkedBoxes = document.querySelectorAll('.auditor-checkbox:checked');
+        if (checkedBoxes.length === 0) {
+            alert('Silakan pilih minimal satu auditor terlebih dahulu.');
+            return;
+        }
         const form = document.getElementById('form_simpan_penugasan');
         if (form) form.submit();
     }
+
+    // Inisialisasi saat DOM selesai dimuat
+    document.addEventListener('DOMContentLoaded', function() {
+        if (document.querySelectorAll('.auditor-checkbox').length > 0) {
+            updateSelectedAuditorsSummary();
+        }
+    });
 </script>
 @endsection

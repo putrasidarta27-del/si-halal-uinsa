@@ -188,37 +188,6 @@
             margin-top: auto;
         }
 
-        .sidebar-help-card {
-            background-color: var(--primary-dark);
-            border-radius: 10px;
-            padding: 14px 16px;
-            display: flex;
-            flex-direction: column;
-            position: relative;
-            margin-bottom: 12px;
-        }
-
-        .sidebar-help-top {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin-bottom: 6px;
-        }
-
-        .sidebar-help-title {
-            font-size: 12px;
-            font-weight: 600;
-            color: #FFFFFF;
-        }
-
-        .sidebar-help-sub {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 11px;
-            color: #B7CFC1;
-        }
-
         .sidebar-footer-text {
             font-size: 10px;
             color: #9BB8A9;
@@ -465,6 +434,8 @@
             font-size: 12px;
             font-weight: 500;
             color: #435E4D;
+            cursor: default;
+            user-select: none;
         }
 
         /* Stat Cards */
@@ -986,7 +957,7 @@
             .sidebar {
                 width: 72px;
             }
-            .sidebar-brand-title, .sidebar-brand-sub, .sidebar-section-title, .sidebar-help-card, .sidebar-footer-text, .sidebar-nav-item span {
+            .sidebar-brand-title, .sidebar-brand-sub, .sidebar-section-title, .sidebar-footer-text, .sidebar-nav-item span {
                 display: none;
             }
             .main-wrapper {

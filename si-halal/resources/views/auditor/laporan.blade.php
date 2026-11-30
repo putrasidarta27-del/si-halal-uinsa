@@ -858,6 +858,15 @@
             <span class="badge-status-green">Selesai</span>
         </div>
 
+        {{-- Error Banner --}}
+        @if (session('error'))
+            <div class="banner-alert" style="background-color: #FEF2F2; border: 1px solid #F87171; color: #991B1B;">
+                <div class="banner-alert-content">
+                    <span>{{ session('error') }}</span>
+                </div>
+            </div>
+        @endif
+
         {{-- Success Saved Banner (Frame 20.2) --}}
         @if (session('success_saved'))
             <div class="banner-alert banner-alert-success">
@@ -926,7 +935,7 @@
                 @foreach ($catatanList as $idx => $cat)
                     <div class="temuan-item">
                         <div class="temuan-item-header">
-                            {{ sprintf('%02d', $idx + 1) }} {{ $cat->kategori }}
+                            {{ sprintf('%02d', $idx + 1) }} {{ $cat->kategori_temuan }}
                         </div>
                         <div class="temuan-item-desc">
                             {{ $cat->detail_ketidaksesuaian }}
@@ -965,10 +974,13 @@
             <div>
                 <a href="{{ route('auditor.laporan') }}" class="btn-lap-outline">Kembali</a>
             </div>
-            <div style="display: flex; gap: 12px;">
+            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
                 <button type="button" class="btn-lap-outline" onclick="window.print()">
                     Pratinjau / Cetak
                 </button>
+                <a href="{{ route('auditor.laporan.unduh', $laporan->id_laporan) }}" class="btn-lap-primary" style="text-decoration: none; display: inline-flex; align-items: center;">
+                    Unduh Laporan (PDF)
+                </a>
                 @if ($laporan->status_laporan === 'Draf')
                     <a href="{{ route('auditor.laporan.create', $penugasan->id_penugasan ?? $laporan->id_pengajuan) }}" class="btn-lap-primary">
                         Lanjutkan Susun

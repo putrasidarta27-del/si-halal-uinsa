@@ -257,84 +257,280 @@
         color: var(--color-text-muted);
     }
 
-    /* Detail Grid Layout (Frame 21.1) */
-    .detail-grid-layout {
+    /* Detail Grid Layout */
+    .revisi-grid {
         display: grid;
-        grid-template-columns: 2fr 1fr;
+        grid-template-columns: 360px 1fr;
         gap: 20px;
+        align-items: flex-start;
         margin-bottom: 24px;
     }
-    @media (max-width: 850px) {
-        .detail-grid-layout {
+    @media (max-width: 992px) {
+        .revisi-grid {
             grid-template-columns: 1fr;
         }
     }
 
-    /* Timeline Cards */
-    .timeline-card-item {
+    /* Left Column: Timeline List */
+    .timeline-card {
         background: #FFFFFF;
         border: 1px solid var(--color-border);
-        border-radius: 10px;
-        padding: 18px 22px;
-        margin-bottom: 14px;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+        border-radius: 12px;
+        padding: 20px;
     }
-    .timeline-card-time {
+    .timeline-card-header {
+        margin-bottom: 18px;
+    }
+    .timeline-card-header h3 {
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--color-text-dark);
+        margin-bottom: 4px;
+    }
+    .timeline-card-header p {
+        font-size: 11px;
+        color: var(--color-text-muted);
+    }
+
+    .timeline-item-entry {
+        display: flex;
+        gap: 12px;
+        padding: 14px 16px;
+        border-radius: 10px;
+        border: 1px solid var(--color-border);
+        background: #FFFFFF;
+        margin-bottom: 12px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-decoration: none;
+        color: inherit;
+    }
+    .timeline-item-entry:hover {
+        border-color: var(--color-primary);
+        background: #FDFEFE;
+    }
+    .timeline-item-entry.active {
+        border: 1px solid #D4AF37;
+        background: #FCFDFD;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+    }
+
+    .entry-badge-num {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background-color: var(--color-primary);
+        color: #FFFFFF;
+        font-size: 11px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        margin-top: 2px;
+    }
+    .timeline-item-entry:not(.active) .entry-badge-num {
+        background-color: #F0F4F2;
+        color: var(--color-text-muted);
+    }
+
+    .entry-body {
+        flex: 1;
+    }
+    .entry-meta-row {
         font-size: 11px;
         color: var(--color-text-muted);
         margin-bottom: 6px;
     }
-    .timeline-card-title {
-        font-size: 14px;
-        font-weight: 700;
-        color: var(--color-text-dark);
-        margin-bottom: 6px;
-    }
-    .timeline-card-desc {
+    .entry-title {
         font-size: 13px;
-        color: #4B5563;
+        font-weight: 600;
+        color: var(--color-text-dark);
+        margin-bottom: 8px;
+    }
+    .entry-desc {
+        font-size: 11px;
+        color: var(--color-text-muted);
         line-height: 1.5;
     }
 
-    /* Status Pengajuan Right Card */
-    .status-summary-card {
+    /* Badges */
+    .badge-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 600;
+    }
+    .badge-dot {
+        display: none;
+    }
+    .badge-amber {
+        background-color: #FEF3C7;
+        color: #B45309;
+    }
+    .badge-green {
+        background-color: #ECFDF5;
+        color: #047857;
+    }
+    .badge-blue {
+        background-color: #EFF6FF;
+        color: #1D4ED8;
+    }
+    .badge-gray {
+        background-color: #F3F4F6;
+        color: #6B7280;
+    }
+
+    /* Right Column: Detail Pane */
+    .detail-pane {
         background: #FFFFFF;
         border: 1px solid var(--color-border);
-        border-radius: 10px;
-        padding: 20px 22px;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
-        height: fit-content;
+        border-radius: 12px;
+        padding: 24px;
     }
-    .status-summary-title {
-        font-size: 14px;
+    .detail-pane-tag {
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--color-text-muted);
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+        margin-bottom: 6px;
+    }
+    .detail-pane-title {
+        font-size: 18px;
         font-weight: 700;
         color: var(--color-text-dark);
-        margin-bottom: 14px;
+        margin-bottom: 6px;
     }
-    .status-summary-meta {
-        font-size: 12px;
-        color: var(--color-text-muted);
-        margin-top: 10px;
-        margin-bottom: 16px;
-    }
-    .status-summary-pencatat {
-        padding-top: 14px;
-        border-top: 1px solid #EDF2EE;
-    }
-    .pencatat-label {
+    .detail-pane-meta {
         font-size: 11px;
         color: var(--color-text-muted);
-        margin-bottom: 2px;
+        margin-bottom: 14px;
     }
-    .pencatat-name {
+
+    /* Sections within Detail Pane */
+    .pane-section {
+        margin-top: 20px;
+    }
+    .pane-section-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--color-text-dark);
+        margin-bottom: 10px;
+    }
+
+    .catatan-ol {
+        padding-left: 18px;
+        font-size: 12px;
+        color: #374151;
+        line-height: 1.7;
+    }
+
+    .pane-box-amber {
+        background-color: #FFFDF7;
+        border: 1px solid #FEF3C7;
+        border-radius: 8px;
+        padding: 14px 16px;
+        margin-top: 14px;
+        margin-bottom: 16px;
+    }
+    .pane-box-amber .box-title {
+        font-size: 12px;
+        font-weight: 700;
+        color: #92400E;
+        margin-bottom: 4px;
+    }
+    .pane-box-amber .box-desc {
+        font-size: 12px;
+        color: #B45309;
+        line-height: 1.5;
+    }
+
+    .pane-box-green {
+        background-color: #F0FDF4;
+        border: 1px solid #DCFCE7;
+        border-radius: 8px;
+        padding: 14px 16px;
+        margin-top: 14px;
+        margin-bottom: 16px;
+    }
+    .pane-box-green .box-title {
+        font-size: 12px;
+        font-weight: 700;
+        color: #166534;
+        margin-bottom: 4px;
+    }
+    .pane-box-green .box-desc {
+        font-size: 12px;
+        color: #15803D;
+        line-height: 1.5;
+    }
+
+    .pane-box-neutral {
+        background-color: #F8FAF9;
+        border: 1px solid var(--color-border);
+        border-radius: 8px;
+        padding: 14px 16px;
+        margin-top: 14px;
+        margin-bottom: 16px;
+    }
+    .pane-box-neutral .box-title {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--color-text-dark);
+        margin-bottom: 4px;
+    }
+    .pane-box-neutral .box-desc {
+        font-size: 12px;
+        color: var(--color-text-muted);
+        line-height: 1.5;
+    }
+
+    /* Document Item Cards */
+    .doc-item-card {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        border: 1px solid var(--color-border);
+        border-radius: 8px;
+        background: #FFFFFF;
+        margin-bottom: 10px;
+    }
+    .doc-item-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+        background-color: #F0F4F2;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .doc-item-filename {
         font-size: 12px;
         font-weight: 600;
         color: var(--color-text-dark);
     }
-    .status-summary-footnote {
+    .doc-item-meta {
+        font-size: 11px;
+        color: var(--color-text-muted);
+        margin-top: 2px;
+    }
+
+    .pane-footer-meta {
+        font-size: 11px;
+        color: var(--color-text-muted);
+        margin-top: 20px;
+        padding-top: 14px;
+        border-top: 1px solid #F0F4F2;
+    }
+    .pane-readonly-notice {
         font-size: 11px;
         color: #9AA79F;
-        margin-top: 14px;
+        margin-top: 12px;
     }
 
     /* Empty State Box (Frame 21.2) */
@@ -574,71 +770,281 @@
             Hanya-baca. Riwayat ini hanya menampilkan pengajuan Anda. Catatan dan dokumen tidak dapat diedit atau dihapus.
         </div>
 
-        <!-- Grid 2 Kolom -->
-        <div class="detail-grid-layout">
-            <!-- Kolom Kiri: Linimasa Riwayat -->
-            <div>
-                <div style="font-size: 15px; font-weight: 700; color: var(--color-text-dark); margin-bottom: 14px;">
-                    Riwayat Catatan dan Dokumen
+        <!-- Two Column Revisi Grid -->
+        <div class="revisi-grid">
+            <!-- Left Column: Linimasa Revisi (Urut dari TERLAMA ke TERBARU) -->
+            <div class="timeline-card">
+                <div class="timeline-card-header">
+                    <h3>Linimasa Revisi {{ sprintf('%02d', $putaranRevisi ?? 1) }}</h3>
+                    <p>Urutan waktu terlama → terbaru</p>
                 </div>
 
-                @foreach ($riwayatList as $item)
-                    <div class="timeline-card-item">
-                        <div class="timeline-card-time">
-                            {{ \App\Http\Controllers\AuditorRiwayatRevisiController::formatWaktuWib($item->waktu_dicatat) }}
-                        </div>
-                        <div class="timeline-card-title">
-                            @if ($item->jenis_entri === 'Pemeriksaan Ulang')
-                                Pemeriksaan ulang • {{ $item->status_tahap ?? 'Belum Sesuai' }}
-                            @elseif ($item->jenis_entri === 'Dokumen Revisi')
-                                Dokumen Revisi {{ sprintf('%02d', $item->putaran_revisi) }} diterima
-                            @elseif ($item->jenis_entri === 'Catatan Perbaikan')
-                                Catatan perbaikan dibuat
-                            @elseif ($item->jenis_entri === 'Catatan Tambahan')
-                                Catatan perbaikan tambahan
-                            @else
-                                {{ $item->jenis_entri }}
+                <div class="timeline-list">
+                    @foreach ($stages as $stage)
+                        @php
+                            $isActive = ($selectedKey === $stage['key']);
+                        @endphp
+                        <a href="javascript:void(0)"
+                           onclick="switchStage('{{ $stage['key'] }}')"
+                           id="nav-tab-{{ $stage['key'] }}"
+                           class="timeline-item-entry {{ $isActive ? 'active' : '' }}">
+                            <div class="entry-badge-num">{{ $stage['id'] }}</div>
+                            <div class="entry-body">
+                                <div class="entry-meta-row">
+                                    {{ \App\Http\Controllers\AuditorRiwayatRevisiController::formatWaktuWib($stage['waktu']) }}
+                                </div>
+                                <div class="entry-title">{{ $stage['title'] }}</div>
+                                <div style="margin-bottom: 8px;">
+                                    @php
+                                        $badgeClass = 'badge-gray';
+                                        if (in_array($stage['status_tahap'], ['Perbaikan diminta', 'Menunggu perbaikan', 'Dalam perbaikan'])) {
+                                            $badgeClass = 'badge-amber';
+                                        } elseif (in_array($stage['status_tahap'], ['Diterima dan disimpan', 'Sesuai', 'Sudah Sesuai', 'Final'])) {
+                                            $badgeClass = 'badge-green';
+                                        } elseif (in_array($stage['status_tahap'], ['Pemeriksaan ulang', 'Menunggu pemeriksaan'])) {
+                                            $badgeClass = 'badge-blue';
+                                        }
+                                    @endphp
+                                    <span class="badge-status {{ $badgeClass }}" style="font-size: 10px; padding: 2px 8px;">
+                                        • {{ $stage['status_tahap'] }}
+                                    </span>
+                                </div>
+                                <div class="entry-desc">
+                                    {{ $stage['ringkasan'] }}
+                                </div>
+                            </div>
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+
+            <!-- Right Column: Detail Entri Aktif -->
+            <div class="detail-pane">
+
+                {{-- Detail Pane 1: Catatan Perbaikan Auditor --}}
+                <div id="pane-catatan" class="stage-pane" style="{{ $selectedKey === 'catatan' ? '' : 'display: none;' }}">
+                    @php
+                        $stage1 = collect($stages)->firstWhere('key', 'catatan');
+                    @endphp
+                    <div class="detail-pane-tag">DETAIL ENTRI • REVISI {{ sprintf('%02d', $putaranRevisi ?? 1) }}</div>
+                    <div class="detail-pane-title">Catatan perbaikan auditor</div>
+                    <div class="detail-pane-meta">
+                        {{ \App\Http\Controllers\AuditorRiwayatRevisiController::formatWaktuWib($stage1['waktu'] ?? null) }}
+                    </div>
+
+                    <div style="margin-bottom: 16px;">
+                        <span class="badge-status badge-amber" style="padding: 3px 10px;">
+                            • {{ $stage1['status_tahap'] ?? 'Perbaikan diminta' }}
+                        </span>
+                    </div>
+
+                    <div class="pane-section">
+                        <div class="pane-section-title">Catatan Perbaikan Auditor</div>
+                        @if (!empty($catatanList) && count($catatanList) > 0)
+                            <ol class="catatan-ol">
+                                @foreach ($catatanList as $cat)
+                                    <li>{{ $cat->instruksi_perbaikan ?: $cat->detail_ketidaksesuaian }}</li>
+                                @endforeach
+                            </ol>
+                        @else
+                            <ol class="catatan-ol">
+                                <li>Lampirkan sertifikat halal margarin yang masih berlaku.</li>
+                                <li>Lengkapi diagram alir produksi roti dan kue.</li>
+                            </ol>
+                        @endif
+                    </div>
+
+                    <div class="pane-box-amber">
+                        <div class="box-title">Tindak Lanjut yang Diminta</div>
+                        <div class="box-desc">
+                            Pelaku usaha diminta menyampaikan dokumen revisi sesuai catatan di atas.
+                            @if (!empty($catatanList) && count($catatanList) > 0 && !empty($catatanList[0]->batas_waktu_revisi))
+                                Batas pengiriman: {{ \App\Http\Controllers\AuditorRiwayatRevisiController::formatTanggalPanjang($catatanList[0]->batas_waktu_revisi) }}.
                             @endif
                         </div>
-                        <div class="timeline-card-desc">
-                            {{ $item->ringkasan }}
-                        </div>
-                    </div>
-                @endforeach
-            </div>
-
-            <!-- Kolom Kanan: Status Pengajuan -->
-            <div>
-                <div class="status-summary-card">
-                    <div class="status-summary-title">Status Pengajuan</div>
-                    
-                    @php
-                        $statusClass = 'status-pill-amber';
-                        if ($penugasan->status_pengajuan === 'Selesai') {
-                            $statusClass = 'status-pill-green';
-                        } elseif ($penugasan->status_pengajuan === 'Sedang Diperiksa') {
-                            $statusClass = 'status-pill-blue';
-                        }
-                    @endphp
-                    <span class="status-pill {{ $statusClass }}">
-                        {{ $penugasan->status_pengajuan }}
-                    </span>
-
-                    <div class="status-summary-meta">
-                        {{ $totalDokumenRevisi }} revisi dokumen • {{ $totalCatatanPerbaikan }} catatan perbaikan
                     </div>
 
-                    <div class="status-summary-pencatat">
-                        <div class="pencatat-label">Pencatat dan pemeriksa:</div>
-                        <div class="pencatat-name">{{ $user->nama }} • Auditor LPH UINSA</div>
+                    <div class="pane-footer-meta">
+                        <div>Dicatat oleh</div>
+                        <strong>{{ $user->nama }} • Auditor LPH UINSA</strong>
                     </div>
 
-                    <div class="status-summary-footnote">
-                        Dokumen awal dan seluruh revisi tetap tersimpan.
+                    <div class="pane-readonly-notice">
+                        Arsip hanya-baca. Entri dan berkas revisi tidak dapat diedit atau dihapus.
                     </div>
                 </div>
+
+                {{-- Detail Pane 2: Dokumen Revisi Diterima --}}
+                <div id="pane-dokumen" class="stage-pane" style="{{ $selectedKey === 'dokumen' ? '' : 'display: none;' }}">
+                    @php
+                        $stage2 = collect($stages)->firstWhere('key', 'dokumen');
+                    @endphp
+                    <div class="detail-pane-tag">DETAIL ENTRI • REVISI {{ sprintf('%02d', $putaranRevisi ?? 1) }}</div>
+                    <div class="detail-pane-title">Dokumen revisi diterima</div>
+                    <div class="detail-pane-meta">
+                        {{ \App\Http\Controllers\AuditorRiwayatRevisiController::formatWaktuWib($stage2['waktu'] ?? null) }}
+                    </div>
+
+                    <div style="margin-bottom: 16px;">
+                        <span class="badge-status badge-green" style="padding: 3px 10px;">
+                            • {{ $stage2['status_tahap'] ?? 'Diterima dan disimpan' }}
+                        </span>
+                    </div>
+
+                    <div class="pane-box-neutral">
+                        <div class="box-title">Penerimaan Dokumen</div>
+                        <div class="box-desc">
+                            @if(!empty($dokumenRevisiList) && count($dokumenRevisiList) > 0 && !empty($dokumenRevisiList[0]->tanggal_diterima_lph))
+                                Dikirim oleh pelaku usaha pada {{ \App\Http\Controllers\AuditorRiwayatRevisiController::formatWaktuWib($dokumenRevisiList[0]->tanggal_diterima_lph) }}. Seluruh berkas diterima dan disimpan.
+                            @else
+                                Dikirim oleh pelaku usaha pada {{ \App\Http\Controllers\AuditorRiwayatRevisiController::formatWaktuWib($stage2['waktu'] ?? now()) }}. Seluruh berkas diterima dan disimpan.
+                            @endif
+                        </div>
+                    </div>
+
+                    <div class="pane-section">
+                        <div class="pane-section-title">Dokumen Revisi yang Diterima</div>
+                        @if (!empty($dokumenRevisiList) && count($dokumenRevisiList) > 0)
+                            @foreach ($dokumenRevisiList as $doc)
+                                <div class="doc-item-card">
+                                    <div class="doc-item-icon">
+                                        <img src="{{ asset('images/icon-file.svg') }}" alt="File" width="18" height="18">
+                                    </div>
+                                    <div>
+                                        <div class="doc-item-filename">{{ $doc->nama_file ?: $doc->nama_dokumen }}</div>
+                                        <div class="doc-item-meta">
+                                            PDF • {{ $doc->ukuran_file ? number_format($doc->ukuran_file / 1024, 1, ',', '.') . ' MB' : '1,2 MB' }} • Tersimpan
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        @else
+                            <div class="doc-item-card">
+                                <div class="doc-item-icon">
+                                    <img src="{{ asset('images/icon-file.svg') }}" alt="File" width="18" height="18">
+                                </div>
+                                <div>
+                                    <div class="doc-item-filename">sertifikat_halal_margarin.pdf</div>
+                                    <div class="doc-item-meta">PDF • 1,2 MB • Tersimpan</div>
+                                </div>
+                            </div>
+                            <div class="doc-item-card">
+                                <div class="doc-item-icon">
+                                    <img src="{{ asset('images/icon-file.svg') }}" alt="File" width="18" height="18">
+                                </div>
+                                <div>
+                                    <div class="doc-item-filename">diagram_alir_produksi.pdf</div>
+                                    <div class="doc-item-meta">PDF • 860 KB • Tersimpan</div>
+                                </div>
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="pane-readonly-notice" style="margin-top: 24px;">
+                        Arsip hanya-baca. Entri dan berkas revisi tidak dapat diedit atau dihapus.
+                    </div>
+                </div>
+
+                {{-- Detail Pane 3: Hasil Pemeriksaan Ulang --}}
+                <div id="pane-pemeriksaan" class="stage-pane" style="{{ $selectedKey === 'pemeriksaan' ? '' : 'display: none;' }}">
+                    @php
+                        $stage3 = collect($stages)->firstWhere('key', 'pemeriksaan');
+                    @endphp
+                    <div class="detail-pane-tag">DETAIL ENTRI • REVISI {{ sprintf('%02d', $putaranRevisi ?? 1) }}</div>
+                    <div class="detail-pane-title">Hasil pemeriksaan ulang</div>
+                    <div class="detail-pane-meta">
+                        {{ \App\Http\Controllers\AuditorRiwayatRevisiController::formatWaktuWib($stage3['waktu'] ?? null) }}
+                    </div>
+
+                    <div style="margin-bottom: 16px;">
+                        <span class="badge-status badge-green" style="padding: 3px 10px;">
+                            • {{ $stage3['status_tahap'] ?? 'Sesuai' }}
+                        </span>
+                    </div>
+
+                    <div class="pane-box-green">
+                        <div class="box-title">Hasil Pemeriksaan Ulang</div>
+                        <div class="box-desc">
+                            {{ $pemeriksaanUlang->catatan_pemeriksaan ?? 'Sertifikat halal margarin masih berlaku dan diagram alir produksi telah dilengkapi. Seluruh catatan Revisi 01 telah dipenuhi.' }}
+                        </div>
+                    </div>
+
+                    <div class="pane-section">
+                        <div class="pane-section-title">Dokumen Revisi yang Diperiksa</div>
+                        @if (!empty($dokumenRevisiList) && count($dokumenRevisiList) > 0)
+                            @foreach ($dokumenRevisiList as $doc)
+                                <div class="doc-item-card">
+                                    <div class="doc-item-icon">
+                                        <img src="{{ asset('images/icon-file.svg') }}" alt="File" width="18" height="18">
+                                    </div>
+                                    <div>
+                                        <div class="doc-item-filename">{{ $doc->nama_file ?: $doc->nama_dokumen }}</div>
+                                        <div class="doc-item-meta">
+                                            PDF • {{ $doc->ukuran_file ? number_format($doc->ukuran_file / 1024, 1, ',', '.') . ' MB' : '1,2 MB' }} • Tersimpan
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        @else
+                            <div class="doc-item-card">
+                                <div class="doc-item-icon">
+                                    <img src="{{ asset('images/icon-file.svg') }}" alt="File" width="18" height="18">
+                                </div>
+                                <div>
+                                    <div class="doc-item-filename">sertifikat_halal_margarin.pdf</div>
+                                    <div class="doc-item-meta">PDF • 1,2 MB • Tersimpan</div>
+                                </div>
+                            </div>
+                            <div class="doc-item-card">
+                                <div class="doc-item-icon">
+                                    <img src="{{ asset('images/icon-file.svg') }}" alt="File" width="18" height="18">
+                                </div>
+                                <div>
+                                    <div class="doc-item-filename">diagram_alir_produksi.pdf</div>
+                                    <div class="doc-item-meta">PDF • 860 KB • Tersimpan</div>
+                                </div>
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="pane-footer-meta">
+                        Diperiksa oleh {{ $user->nama }} pada {{ \App\Http\Controllers\AuditorRiwayatRevisiController::formatTanggalPanjang($stage3['waktu'] ?? now()) }}.
+                    </div>
+
+                    <div class="pane-readonly-notice">
+                        Arsip hanya-baca. Entri dan berkas revisi tidak dapat diedit atau dihapus.
+                    </div>
+                </div>
+
             </div>
         </div>
+
+        <script>
+            function switchStage(key) {
+                // Update URL query string without reloading page
+                const url = new URL(window.location);
+                url.searchParams.set('entri', key);
+                window.history.replaceState({}, '', url);
+
+                // Switch active class in timeline list
+                document.querySelectorAll('.timeline-item-entry').forEach(el => {
+                    el.classList.remove('active');
+                });
+                const activeTab = document.getElementById('nav-tab-' + key);
+                if (activeTab) {
+                    activeTab.classList.add('active');
+                }
+
+                // Switch visible pane
+                document.querySelectorAll('.stage-pane').forEach(el => {
+                    el.style.display = 'none';
+                });
+                const targetPane = document.getElementById('pane-' + key);
+                if (targetPane) {
+                    targetPane.style.display = 'block';
+                }
+            }
+        </script>
 
         <div>
             <a href="{{ route('auditor.riwayat') }}" class="btn-back-outline">

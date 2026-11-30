@@ -191,20 +191,7 @@
                 </a>
             </li>
 
-            <!-- 7. Data Administrasi -->
-            <li class="sidebar-nav-item {{ request()->routeIs('admin.administrasi*') ? 'active' : '' }}">
-                <a href="{{ route('admin.administrasi') }}">
-                    @if (request()->routeIs('admin.administrasi*'))
-                        <div class="active-indicator"></div>
-                    @endif
-                    <span class="sidebar-nav-icon">
-                        <img src="{{ asset('images/icon-settings.svg') }}" alt="Data Administrasi" width="19" height="19">
-                    </span>
-                    <span>Data Administrasi</span>
-                </a>
-            </li>
-
-            <!-- 8. Verifikasi Akun -->
+            <!-- 7. Verifikasi Akun -->
             <li class="sidebar-nav-item {{ request()->routeIs('admin.akun*') ? 'active' : '' }}">
                 <a href="{{ route('admin.akun') }}">
                     @if (request()->routeIs('admin.akun*'))
@@ -341,19 +328,8 @@
         </ul>
     @endif
 
-    <!-- Bottom Help & User Profile -->
+    <!-- Bottom User Profile & Logout -->
     <div class="sidebar-bottom">
-        <div class="sidebar-help-card">
-            <div class="sidebar-help-top">
-                <img src="{{ asset('images/icon-help.svg') }}" alt="Bantuan" width="18" height="18">
-                <span class="sidebar-help-title">Butuh bantuan?</span>
-            </div>
-            <div class="sidebar-help-sub">
-                <span>Hubungi pengelola sistem</span>
-                <img src="{{ asset('images/icon-arrow-sm.svg') }}" alt="Arrow" width="16" height="16">
-            </div>
-        </div>
-
         <!-- User Profile Card in Sidebar -->
         <div class="sidebar-user-card">
             <div class="sidebar-user-avatar">

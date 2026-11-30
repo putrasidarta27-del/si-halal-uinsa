@@ -1260,9 +1260,9 @@
                         <tr>
                             <th style="width: 50px;">No</th>
                             <th>Nama Bahan</th>
-                            <th>Merek / Produsen</th>
+                            <th>Pemasok</th>
                             <th>Jenis Bahan</th>
-                            <th>Keterangan</th>
+                            <th>Status Halal</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1276,12 +1276,33 @@
                                         {{ $bahan->jenis_bahan ?? '-' }}
                                     </span>
                                 </td>
-                                <td style="color: #6A7C70;">{{ $bahan->keterangan ?? '-' }}</td>
+                                <td>
+                                    @php
+                                        $ket = trim((string) ($bahan->keterangan ?? ''));
+                                        $ketLower = mb_strtolower($ket);
+                                        if (($penugasan->status_pengajuan ?? '') === 'Selesai' || str_contains($ketLower, 'sesuai') || str_contains($ketLower, 'halal terverifikasi')) {
+                                            $statusText = 'Sesuai';
+                                            $statusBg = '#EDF5EE';
+                                            $statusColor = '#1B6B46';
+                                        } elseif (str_contains($ketLower, 'perlu') || str_contains($ketLower, 'tidak')) {
+                                            $statusText = 'Perlu Verifikasi';
+                                            $statusBg = '#FAF2DE';
+                                            $statusColor = '#89661E';
+                                        } else {
+                                            $statusText = 'Menunggu Verifikasi';
+                                            $statusBg = '#FAF2DE';
+                                            $statusColor = '#89661E';
+                                        }
+                                    @endphp
+                                    <span style="display: inline-block; padding: 3px 9px; border-radius: 6px; font-size: 11px; font-weight: 600; background-color: {{ $statusBg }}; color: {{ $statusColor }};">
+                                        {{ $statusText }}
+                                    </span>
+                                </td>
                             </tr>
                         @empty
                             <tr>
                                 <td colspan="5" style="text-align: center; color: #6A7C70; padding: 32px;">
-                                    Belum ada data bahan yang terdaftar untuk produk pengajuan ini.
+                                    Belum ada bahan
                                 </td>
                             </tr>
                         @endforelse

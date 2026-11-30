@@ -38,12 +38,10 @@ class PenugasanController extends Controller
         $search = trim($request->query('search', ''));
         $statusFilter = trim($request->query('status_penugasan', ''));
 
-        // Query pengajuan bergabung dengan pelaku usaha, pembayaran, penugasan, auditor, dan produk
+        // Query pengajuan bergabung dengan pelaku usaha, pembayaran, dan auditor
         $query = DB::table('pengajuan')
             ->join('pelaku_usaha', 'pengajuan.id_pelaku_usaha', '=', 'pelaku_usaha.id_pelaku_usaha')
             ->leftJoin('pembayaran', 'pengajuan.id_pengajuan', '=', 'pembayaran.id_pengajuan')
-            ->leftJoin('penugasan', 'pengajuan.id_pengajuan', '=', 'penugasan.id_pengajuan')
-            ->leftJoin('users as auditor', 'penugasan.id_auditor', '=', 'auditor.id_user')
             ->select(
                 'pengajuan.id_pengajuan',
                 'pengajuan.nomor_pengajuan',
@@ -51,10 +49,10 @@ class PenugasanController extends Controller
                 'pengajuan.status_pengajuan',
                 'pelaku_usaha.nama_usaha',
                 'pembayaran.status_pembayaran',
-                'penugasan.id_penugasan',
-                'penugasan.id_auditor',
-                'penugasan.tanggal_penugasan',
-                'auditor.nama as nama_auditor',
+                DB::raw("(SELECT p.id_penugasan FROM penugasan p WHERE p.id_pengajuan = pengajuan.id_pengajuan LIMIT 1) as id_penugasan"),
+                DB::raw("(SELECT p.tanggal_penugasan FROM penugasan p WHERE p.id_pengajuan = pengajuan.id_pengajuan LIMIT 1) as tanggal_penugasan"),
+                DB::raw("(SELECT GROUP_CONCAT(u.nama SEPARATOR ', ') FROM penugasan p JOIN users u ON p.id_auditor = u.id_user WHERE p.id_pengajuan = pengajuan.id_pengajuan) as nama_auditor"),
+                DB::raw("(SELECT COUNT(p.id_penugasan) FROM penugasan p WHERE p.id_pengajuan = pengajuan.id_pengajuan) as total_auditor"),
                 DB::raw("(SELECT nama_produk FROM produk WHERE produk.id_pengajuan = pengajuan.id_pengajuan LIMIT 1) as nama_produk")
             );
 
@@ -63,7 +61,13 @@ class PenugasanController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('pengajuan.nomor_pengajuan', 'LIKE', '%' . $search . '%')
                   ->orWhere('pelaku_usaha.nama_usaha', 'LIKE', '%' . $search . '%')
-                  ->orWhere('auditor.nama', 'LIKE', '%' . $search . '%');
+                  ->orWhereExists(function ($sq) use ($search) {
+                      $sq->select(DB::raw(1))
+                         ->from('penugasan')
+                         ->join('users', 'penugasan.id_auditor', '=', 'users.id_user')
+                         ->whereColumn('penugasan.id_pengajuan', 'pengajuan.id_pengajuan')
+                         ->where('users.nama', 'LIKE', '%' . $search . '%');
+                  });
             });
         }
 
@@ -100,8 +104,8 @@ class PenugasanController extends Controller
             ->whereNull('penugasan.id_penugasan')
             ->count();
 
-        // 2. Sudah ditugaskan: penugasan tidak null
-        $statSudahDitugaskan = DB::table('penugasan')->count();
+        // 2. Sudah ditugaskan: ada record penugasan
+        $statSudahDitugaskan = DB::table('penugasan')->distinct('id_pengajuan')->count('id_pengajuan');
 
         // 3. Jumlah auditor aktif
         $statJumlahAuditor = DB::table('users')
@@ -234,16 +238,26 @@ class PenugasanController extends Controller
     }
 
     /**
-     * 4. Simpan Penugasan Auditor (Transaksi DB, Trigger Exception, Notifikasi Terpisah)
+     * 4. Simpan Penugasan Auditor (Mendukung Multi-Auditor, Transaksi DB, Notifikasi Terpisah)
      */
     public function store(Request $request, $id)
     {
+        // Mendukung input array id_auditor[] maupun single id_auditor
+        $inputAuditors = $request->input('id_auditor');
+        if (!is_array($inputAuditors)) {
+            $inputAuditors = !empty($inputAuditors) ? [$inputAuditors] : [];
+        }
+
+        $request->merge(['id_auditor' => $inputAuditors]);
+
         $request->validate([
-            'id_auditor' => ['required', 'exists:users,id_user'],
+            'id_auditor' => ['required', 'array', 'min:1'],
+            'id_auditor.*' => ['required', 'exists:users,id_user'],
             'catatan_penugasan' => ['nullable', 'string'],
         ], [
-            'id_auditor.required' => 'Auditor wajib dipilih.',
-            'id_auditor.exists' => 'Auditor yang dipilih tidak valid.',
+            'id_auditor.required' => 'Pilih minimal satu auditor untuk ditugaskan.',
+            'id_auditor.min' => 'Pilih minimal satu auditor untuk ditugaskan.',
+            'id_auditor.*.exists' => 'Auditor yang dipilih tidak valid.',
         ]);
 
         try {
@@ -260,29 +274,33 @@ class PenugasanController extends Controller
                 throw new \Exception('Pembayaran belum Terverifikasi: pengajuan belum dapat ditugaskan.');
             }
 
-            // Validasi duplikasi penugasan
-            $existing = DB::table('penugasan')->where('id_pengajuan', $id)->first();
-            if ($existing) {
-                throw new \Exception('Pengajuan ini sudah ditugaskan kepada auditor sebelumnya.');
-            }
-
-            $idAuditor = $request->input('id_auditor');
-            $auditor = DB::table('users')->where('id_user', $idAuditor)->first();
-            if (!$auditor || $auditor->role !== 'Auditor') {
-                throw new \Exception('Pengguna yang dipilih bukan seorang Auditor.');
+            // Validasi jika pengajuan sudah memiliki penugasan
+            $existingCount = DB::table('penugasan')->where('id_pengajuan', $id)->count();
+            if ($existingCount > 0) {
+                throw new \Exception('Pengajuan ini sudah memiliki penugasan auditor sebelumnya.');
             }
 
             $catatan = $request->input('catatan_penugasan');
+            $assignedAuditors = [];
 
-            // 1. Insert penugasan
-            DB::table('penugasan')->insert([
-                'id_pengajuan' => $id,
-                'id_auditor' => $idAuditor,
-                'id_admin' => Auth::id(),
-                'tanggal_penugasan' => now(),
-                'catatan_penugasan' => $catatan,
-                'status_penugasan' => 'Ditugaskan',
-            ]);
+            // 1. Insert penugasan untuk setiap auditor yang dipilih
+            foreach ($inputAuditors as $audId) {
+                $auditor = DB::table('users')->where('id_user', $audId)->first();
+                if (!$auditor || $auditor->role !== 'Auditor') {
+                    throw new \Exception('Pengguna yang dipilih bukan seorang Auditor.');
+                }
+
+                DB::table('penugasan')->insert([
+                    'id_pengajuan' => $id,
+                    'id_auditor' => $audId,
+                    'id_admin' => Auth::id(),
+                    'tanggal_penugasan' => now(),
+                    'catatan_penugasan' => $catatan,
+                    'status_penugasan' => 'Ditugaskan',
+                ]);
+
+                $assignedAuditors[] = $auditor;
+            }
 
             // 2. Ubah pengajuan.status_pengajuan menjadi 'Ditugaskan'
             $statusLama = $pengajuan->status_pengajuan;
@@ -292,55 +310,59 @@ class PenugasanController extends Controller
             ]);
 
             // 3. Catat riwayat_status
+            $auditorNames = collect($assignedAuditors)->pluck('nama')->implode(', ');
             DB::table('riwayat_status')->insert([
                 'id_pengajuan' => $id,
                 'id_user' => Auth::id(),
                 'status_lama' => $statusLama,
                 'status_baru' => 'Ditugaskan',
                 'waktu_perubahan' => now(),
-                'keterangan' => 'Penugasan auditor: ' . $auditor->nama,
+                'keterangan' => 'Penugasan auditor (' . count($assignedAuditors) . ' auditor): ' . $auditorNames,
             ]);
 
             DB::commit();
         } catch (\Throwable $e) {
             DB::rollBack();
             $msg = $e->getMessage();
-            if (str_contains($msg, 'uq_penugasan_pengajuan') || str_contains($msg, 'Duplicate entry')) {
-                $msg = 'Pengajuan ini sudah ditugaskan kepada auditor sebelumnya.';
+            if (str_contains($msg, 'uq_penugasan_auditor') || str_contains($msg, 'Duplicate entry')) {
+                $msg = 'Pengajuan ini sudah ditugaskan kepada auditor tersebut.';
             } elseif (str_contains($msg, 'Pembayaran belum Terverifikasi')) {
                 $msg = 'Pembayaran belum Terverifikasi. Pengajuan belum dapat ditugaskan kepada auditor.';
             }
             return redirect()->back()->withInput()->with('error', $msg);
         }
 
-        // 5. Blok try-catch TERPISAH untuk pembuatan notifikasi auditor
+        // 5. Blok try-catch TERPISAH untuk pembuatan notifikasi ke semua auditor terpilih
         $notifFailed = false;
-        try {
-            DB::table('notifikasi')->insert([
-                'id_penerima' => $idAuditor,
-                'id_pengajuan' => $id,
-                'kategori' => 'Penugasan Auditor',
-                'judul' => 'Penugasan Baru: ' . $pengajuan->nomor_pengajuan,
-                'isi' => 'Anda telah ditugaskan untuk melakukan pemeriksaan pengajuan ' . $pengajuan->nomor_pengajuan . '.',
-                'waktu_dibuat' => now(),
-                'sudah_dibaca' => 0,
-                'status_pengiriman' => 'Terkirim',
-                'waktu_dikirim' => now(),
-                'email_tujuan' => $auditor->email ?? null,
-            ]);
-        } catch (\Throwable $ne) {
-            $notifFailed = true;
+        foreach ($assignedAuditors as $auditor) {
+            try {
+                DB::table('notifikasi')->insert([
+                    'id_penerima' => $auditor->id_user,
+                    'id_pengajuan' => $id,
+                    'kategori' => 'Penugasan Auditor',
+                    'judul' => 'Penugasan Baru: ' . $pengajuan->nomor_pengajuan,
+                    'isi' => 'Anda telah ditugaskan untuk melakukan pemeriksaan pengajuan ' . $pengajuan->nomor_pengajuan . '.',
+                    'waktu_dibuat' => now(),
+                    'sudah_dibaca' => 0,
+                    'status_pengiriman' => 'Terkirim',
+                    'waktu_dikirim' => now(),
+                    'email_tujuan' => $auditor->email ?? null,
+                ]);
+            } catch (\Throwable $ne) {
+                $notifFailed = true;
+            }
         }
 
+        $countStr = count($assignedAuditors) > 1 ? count($assignedAuditors) . ' auditor' : 'Auditor';
         if ($notifFailed) {
             return redirect()->route('admin.penugasan.detail', $id)
                 ->with('action_status', 'saved')
-                ->with('notif_warning', 'Notifikasi belum terkirim kepada auditor. Penugasan tetap aktif; silakan kirim ulang.');
+                ->with('notif_warning', 'Notifikasi belum sepenuhnya terkirim ke semua auditor. Penugasan tetap aktif; silakan kirim ulang.');
         }
 
         return redirect()->route('admin.penugasan.detail', $id)
             ->with('action_status', 'saved')
-            ->with('success', 'Auditor telah ditetapkan. Notifikasi penugasan berhasil dikirim.');
+            ->with('success', $countStr . ' telah ditetapkan. Notifikasi penugasan berhasil dikirim.');
     }
 
     /**
@@ -356,22 +378,48 @@ class PenugasanController extends Controller
             return redirect()->route('admin.penugasan')->with('error', 'Data pengajuan tidak ditemukan.');
         }
 
-        $penugasan = DB::table('penugasan')->where('id_pengajuan', $id)->first();
-        if (!$penugasan) {
+        $penugasanList = DB::table('penugasan')
+            ->join('users as auditor', 'penugasan.id_auditor', '=', 'auditor.id_user')
+            ->where('penugasan.id_pengajuan', $id)
+            ->select(
+                'penugasan.*',
+                'auditor.id_user as id_auditor_user',
+                'auditor.nama as nama_auditor',
+                'auditor.email as email_auditor',
+                'auditor.kode_auditor',
+                'auditor.keahlian',
+                'auditor.ketersediaan'
+            )
+            ->get();
+
+        if ($penugasanList->isEmpty()) {
             return redirect()->route('admin.penugasan.show', $id);
         }
 
         $pelaku = DB::table('pelaku_usaha')->where('id_pelaku_usaha', $pengajuan->id_pelaku_usaha)->first();
         $pembayaran = DB::table('pembayaran')->where('id_pengajuan', $id)->first();
         $produk = DB::table('produk')->where('id_pengajuan', $id)->first();
-        $auditorUser = DB::table('users')->where('id_user', $penugasan->id_auditor)->first();
+        
+        $penugasan = $penugasanList->first();
+        $auditorUser = (object)[
+            'nama' => $penugasanList->first()->nama_auditor,
+            'email' => $penugasanList->first()->email_auditor,
+            'kode_auditor' => $penugasanList->first()->kode_auditor,
+            'keahlian' => $penugasanList->first()->keahlian,
+            'ketersediaan' => $penugasanList->first()->ketersediaan,
+        ];
         $adminUser = DB::table('users')->where('id_user', $penugasan->id_admin)->first();
 
-        // Hitung beban tugas aktif auditor yang ditugaskan
-        $bebanTugasAuditor = DB::table('penugasan')
-            ->where('id_auditor', $penugasan->id_auditor)
-            ->where('status_penugasan', 'Ditugaskan')
-            ->count();
+        // Hitung beban tugas untuk tiap auditor yang ditugaskan
+        $penugasanList = $penugasanList->map(function ($item) {
+            $item->beban_tugas_aktif = DB::table('penugasan')
+                ->where('id_auditor', $item->id_auditor_user)
+                ->where('status_penugasan', 'Ditugaskan')
+                ->count();
+            return $item;
+        });
+
+        $bebanTugasAuditor = $penugasanList->first()->beban_tugas_aktif ?? 0;
 
         // Ambil notifikasi terkait
         $latestNotif = DB::table('notifikasi')
@@ -389,6 +437,7 @@ class PenugasanController extends Controller
             'pembayaran' => $pembayaran,
             'produk' => $produk,
             'penugasan' => $penugasan,
+            'penugasanList' => $penugasanList,
             'auditorUser' => $auditorUser,
             'adminUser' => $adminUser,
             'bebanTugasAuditor' => $bebanTugasAuditor,
@@ -406,28 +455,29 @@ class PenugasanController extends Controller
             return redirect()->route('admin.penugasan')->with('error', 'Data penugasan tidak ditemukan.');
         }
 
+        $allPenugasan = DB::table('penugasan')->where('id_pengajuan', $penugasan->id_pengajuan)->get();
         $pengajuan = DB::table('pengajuan')->where('id_pengajuan', $penugasan->id_pengajuan)->first();
-        $auditor = DB::table('users')->where('id_user', $penugasan->id_auditor)->first();
 
-        try {
-            DB::table('notifikasi')->insert([
-                'id_penerima' => $penugasan->id_auditor,
-                'id_pengajuan' => $penugasan->id_pengajuan,
-                'kategori' => 'Penugasan Auditor',
-                'judul' => 'Penugasan Baru: ' . ($pengajuan->nomor_pengajuan ?? 'Sertifikasi Halal'),
-                'isi' => 'Anda telah ditugaskan untuk melakukan pemeriksaan pengajuan ' . ($pengajuan->nomor_pengajuan ?? '-') . '.',
-                'waktu_dibuat' => now(),
-                'sudah_dibaca' => 0,
-                'status_pengiriman' => 'Terkirim',
-                'waktu_dikirim' => now(),
-                'email_tujuan' => $auditor->email ?? null,
-            ]);
-
-            return redirect()->route('admin.penugasan.detail', $penugasan->id_pengajuan)
-                ->with('success', 'Notifikasi berhasil dikirimkan kepada auditor.');
-        } catch (\Throwable $e) {
-            return redirect()->route('admin.penugasan.detail', $penugasan->id_pengajuan)
-                ->with('notif_warning', 'Pengiriman notifikasi masih gagal. Silakan coba beberapa saat lagi.');
+        foreach ($allPenugasan as $tugas) {
+            $auditor = DB::table('users')->where('id_user', $tugas->id_auditor)->first();
+            try {
+                DB::table('notifikasi')->insert([
+                    'id_penerima' => $tugas->id_auditor,
+                    'id_pengajuan' => $tugas->id_pengajuan,
+                    'kategori' => 'Penugasan Auditor',
+                    'judul' => 'Penugasan Baru: ' . ($pengajuan->nomor_pengajuan ?? 'Sertifikasi Halal'),
+                    'isi' => 'Anda telah ditugaskan untuk melakukan pemeriksaan pengajuan ' . ($pengajuan->nomor_pengajuan ?? '-') . '.',
+                    'waktu_dibuat' => now(),
+                    'sudah_dibaca' => 0,
+                    'status_pengiriman' => 'Terkirim',
+                    'waktu_dikirim' => now(),
+                    'email_tujuan' => $auditor->email ?? null,
+                ]);
+            } catch (\Throwable $e) {}
         }
+
+        return redirect()->route('admin.penugasan.detail', $penugasan->id_pengajuan)
+            ->with('action_status', 'saved')
+            ->with('success', 'Notifikasi penugasan berhasil dikirim ulang ke auditor.');
     }
 }

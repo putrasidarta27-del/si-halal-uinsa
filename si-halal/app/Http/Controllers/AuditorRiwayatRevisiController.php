@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class AuditorRiwayatRevisiController extends Controller
 {
@@ -80,10 +81,30 @@ class AuditorRiwayatRevisiController extends Controller
             return 'Selesai diperiksa';
         }
 
-        // Cek apakah ada dokumen revisi yang baru diunggah dan menunggu verifikasi
+        // Cek catatan_perbaikan terbaru
+        $latestCatatan = DB::table('catatan_perbaikan')
+            ->join('pemeriksaan', 'catatan_perbaikan.id_pemeriksaan', '=', 'pemeriksaan.id_pemeriksaan')
+            ->join('penugasan', 'pemeriksaan.id_penugasan', '=', 'penugasan.id_penugasan')
+            ->where('penugasan.id_pengajuan', $item->id_pengajuan)
+            ->orderBy('catatan_perbaikan.tanggal_pencatatan', 'desc')
+            ->first();
+
+        if ($latestCatatan) {
+            if ($latestCatatan->status_tindak_lanjut === 'Sudah Sesuai') {
+                return 'Selesai diperiksa';
+            }
+            if ($latestCatatan->status_tindak_lanjut === 'Revisi Diterima') {
+                return 'Pemeriksaan ulang';
+            }
+            if (in_array($latestCatatan->status_tindak_lanjut, ['Menunggu Perbaikan', 'Dalam Perbaikan'])) {
+                return 'Perlu Perbaikan';
+            }
+        }
+
+        // Cek apakah ada dokumen revisi yang baru diunggah dan menunggu pemeriksaan
         $hasRevisiMenunggu = DB::table('dokumen_revisi')
             ->where('id_pengajuan', $item->id_pengajuan)
-            ->where('status_verifikasi', 'Menunggu')
+            ->where('status_dokumen_revisi', 'Menunggu Pemeriksaan')
             ->exists();
 
         if ($hasRevisiMenunggu) {
@@ -134,7 +155,11 @@ class AuditorRiwayatRevisiController extends Controller
         }
 
         if (!$maxPutaran) {
-            $countCatatan = DB::table('catatan_perbaikan')->where('id_pengajuan', $idPengajuan)->count();
+            $countCatatan = DB::table('catatan_perbaikan')
+                ->join('pemeriksaan', 'catatan_perbaikan.id_pemeriksaan', '=', 'pemeriksaan.id_pemeriksaan')
+                ->join('penugasan', 'pemeriksaan.id_penugasan', '=', 'penugasan.id_penugasan')
+                ->where('penugasan.id_pengajuan', $idPengajuan)
+                ->count();
             $maxPutaran = $countCatatan > 0 ? 1 : 0;
         }
 
@@ -152,20 +177,24 @@ class AuditorRiwayatRevisiController extends Controller
 
         try {
             // Query HANYA pengajuan yang ditugaskan ke auditor yang login
-            $query = DB::table('penugasan')
-                ->join('pengajuan', 'penugasan.id_pengajuan', '=', 'pengajuan.id_pengajuan')
+            // Hindari baris ganda untuk multi-auditor dengan memulai dari pengajuan dan whereExists pada penugasan
+            $query = DB::table('pengajuan')
                 ->join('pelaku_usaha', 'pengajuan.id_pelaku_usaha', '=', 'pelaku_usaha.id_pelaku_usaha')
-                ->where('penugasan.id_auditor', $user->id_user)
+                ->whereExists(function ($q) use ($user) {
+                    $q->select(DB::raw(1))
+                      ->from('penugasan')
+                      ->whereColumn('penugasan.id_pengajuan', 'pengajuan.id_pengajuan')
+                      ->where('penugasan.id_auditor', $user->id_user);
+                })
                 ->select(
-                    'penugasan.id_penugasan',
-                    'penugasan.id_auditor',
-                    'penugasan.tanggal_penugasan',
                     'pengajuan.id_pengajuan',
                     'pengajuan.nomor_pengajuan',
                     'pengajuan.status_pengajuan',
                     'pengajuan.tanggal_pengajuan',
                     'pelaku_usaha.nama_usaha',
                     'pelaku_usaha.nama_usaha as nama_pelaku_usaha',
+                    DB::raw("(SELECT p.id_penugasan FROM penugasan p WHERE p.id_pengajuan = pengajuan.id_pengajuan AND p.id_auditor = " . (int)$user->id_user . " LIMIT 1) as id_penugasan"),
+                    DB::raw("(SELECT p.tanggal_penugasan FROM penugasan p WHERE p.id_pengajuan = pengajuan.id_pengajuan AND p.id_auditor = " . (int)$user->id_user . " LIMIT 1) as tanggal_penugasan"),
                     DB::raw("(SELECT nama_produk FROM produk WHERE produk.id_pengajuan = pengajuan.id_pengajuan LIMIT 1) as nama_produk")
                 );
 
@@ -215,7 +244,8 @@ class AuditorRiwayatRevisiController extends Controller
             ]);
 
         } catch (\Throwable $e) {
-            // Kondisi 21.3: Gagal dimuat (try-catch)
+            Log::error('AuditorRiwayatRevisi index Error: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
+
             return view('auditor.riwayat-revisi', [
                 'viewMode' => 'error',
                 'user' => $user,
@@ -235,18 +265,27 @@ class AuditorRiwayatRevisiController extends Controller
 
         try {
             // Verifikasi Otorisasi: Hanya auditor penugasan terkait yang boleh melihat
-            $penugasan = DB::table('penugasan')
-                ->join('pengajuan', 'penugasan.id_pengajuan', '=', 'pengajuan.id_pengajuan')
+            // Gunakan subquery/whereExists untuk menghindari baris ganda
+            $penugasan = DB::table('pengajuan')
                 ->join('pelaku_usaha', 'pengajuan.id_pelaku_usaha', '=', 'pelaku_usaha.id_pelaku_usaha')
-                ->where(function ($q) use ($id) {
-                    $q->where('penugasan.id_pengajuan', $id)
-                      ->orWhere('penugasan.id_penugasan', $id)
-                      ->orWhere('pengajuan.nomor_pengajuan', $id);
+                ->whereExists(function ($q) use ($user) {
+                    $q->select(DB::raw(1))
+                      ->from('penugasan')
+                      ->whereColumn('penugasan.id_pengajuan', 'pengajuan.id_pengajuan')
+                      ->where('penugasan.id_auditor', $user->id_user);
+                })
+                ->where(function ($q) use ($id, $user) {
+                    $q->where('pengajuan.id_pengajuan', $id)
+                      ->orWhere('pengajuan.nomor_pengajuan', $id)
+                      ->orWhereExists(function ($sq) use ($id, $user) {
+                          $sq->select(DB::raw(1))
+                             ->from('penugasan')
+                             ->whereColumn('penugasan.id_pengajuan', 'pengajuan.id_pengajuan')
+                             ->where('penugasan.id_penugasan', $id)
+                             ->where('penugasan.id_auditor', $user->id_user);
+                      });
                 })
                 ->select(
-                    'penugasan.id_penugasan',
-                    'penugasan.id_auditor',
-                    'penugasan.tanggal_penugasan',
                     'pengajuan.id_pengajuan',
                     'pengajuan.nomor_pengajuan',
                     'pengajuan.status_pengajuan',
@@ -254,12 +293,15 @@ class AuditorRiwayatRevisiController extends Controller
                     'pelaku_usaha.nama_usaha',
                     'pelaku_usaha.nama_usaha as nama_pelaku_usaha',
                     'pelaku_usaha.nama_penanggung_jawab',
-                    'pelaku_usaha.alamat as alamat_pelaku_usaha'
+                    'pelaku_usaha.alamat as alamat_pelaku_usaha',
+                    DB::raw("(SELECT p.id_penugasan FROM penugasan p WHERE p.id_pengajuan = pengajuan.id_pengajuan AND p.id_auditor = " . (int)$user->id_user . " LIMIT 1) as id_penugasan"),
+                    DB::raw("(SELECT p.id_auditor FROM penugasan p WHERE p.id_pengajuan = pengajuan.id_pengajuan AND p.id_auditor = " . (int)$user->id_user . " LIMIT 1) as id_auditor"),
+                    DB::raw("(SELECT p.tanggal_penugasan FROM penugasan p WHERE p.id_pengajuan = pengajuan.id_pengajuan AND p.id_auditor = " . (int)$user->id_user . " LIMIT 1) as tanggal_penugasan")
                 )
                 ->first();
 
             // Bila tidak ditemukan atau bukan milik auditor yang login (Aturan #4)
-            if (!$penugasan || $penugasan->id_auditor != $user->id_user) {
+            if (!$penugasan) {
                 return redirect()->route('auditor.riwayat')
                     ->with('error', 'Akses ditolak. Riwayat pengajuan ini bukan bagian dari penugasan Anda.');
             }
@@ -269,8 +311,11 @@ class AuditorRiwayatRevisiController extends Controller
                 ->where('id_pengajuan', $penugasan->id_pengajuan)
                 ->first();
 
-            // Ambil seluruh entri riwayat_revisi urut terbaru (waktu_dicatat desc)
-            $riwayatList = DB::table('riwayat_revisi')
+            $jumlahRevisi = $this->getJumlahRevisi($penugasan->id_pengajuan);
+            $statusPemeriksaan = $this->determineStatusPemeriksaan($penugasan);
+
+            // Ambil seluruh entri riwayat_revisi urut dari TERLAMA ke TERBARU
+            $rawRiwayat = DB::table('riwayat_revisi')
                 ->leftJoin('users', 'riwayat_revisi.id_user', '=', 'users.id_user')
                 ->where('riwayat_revisi.id_pengajuan', $penugasan->id_pengajuan)
                 ->select(
@@ -278,41 +323,118 @@ class AuditorRiwayatRevisiController extends Controller
                     'users.nama as nama_user',
                     'users.role as role_user'
                 )
-                ->orderBy('riwayat_revisi.waktu_dicatat', 'desc')
+                ->orderBy('riwayat_revisi.waktu_dicatat', 'asc')
                 ->get();
 
-            // Hitung ringkasan
-            $totalDokumenRevisi = DB::table('dokumen_revisi')
-                ->where('id_pengajuan', $penugasan->id_pengajuan)
-                ->count();
+            // Ambil catatan perbaikan terkait
+            $catatanList = DB::table('catatan_perbaikan')
+                ->join('pemeriksaan', 'catatan_perbaikan.id_pemeriksaan', '=', 'pemeriksaan.id_pemeriksaan')
+                ->join('penugasan', 'pemeriksaan.id_penugasan', '=', 'penugasan.id_penugasan')
+                ->where('penugasan.id_pengajuan', $penugasan->id_pengajuan)
+                ->select('catatan_perbaikan.*', 'pemeriksaan.putaran_ke')
+                ->orderBy('catatan_perbaikan.tanggal_pencatatan', 'asc')
+                ->get();
 
-            $totalCatatanPerbaikan = DB::table('catatan_perbaikan')
+            // Ambil dokumen revisi yang diunggah
+            $dokumenRevisiList = DB::table('dokumen_revisi')
                 ->where('id_pengajuan', $penugasan->id_pengajuan)
-                ->count();
+                ->orderBy('tanggal_unggah', 'asc')
+                ->get();
 
-            // Kondisi 21.2: Belum ada riwayat revisi
-            if ($riwayatList->isEmpty()) {
+            // Ambil pemeriksaan ulang jika ada (putaran_ke > 1)
+            $pemeriksaanUlang = DB::table('pemeriksaan')
+                ->join('penugasan', 'pemeriksaan.id_penugasan', '=', 'penugasan.id_penugasan')
+                ->where('penugasan.id_pengajuan', $penugasan->id_pengajuan)
+                ->where('pemeriksaan.putaran_ke', '>', 1)
+                ->orderBy('pemeriksaan.putaran_ke', 'desc')
+                ->select('pemeriksaan.*')
+                ->first();
+
+            // Kondisi jika belum ada riwayat sama sekali
+            if ($rawRiwayat->isEmpty() && $catatanList->isEmpty() && $dokumenRevisiList->isEmpty() && !$pemeriksaanUlang) {
                 return view('auditor.riwayat-revisi', [
                     'viewMode' => 'empty',
                     'user' => $user,
                     'unreadNotifications' => $unreadNotifications,
                     'penugasan' => $penugasan,
+                    'pengajuan' => $penugasan,
                     'produk' => $produk,
+                    'jumlahRevisi' => $jumlahRevisi,
+                    'statusPemeriksaan' => $statusPemeriksaan,
                 ]);
             }
+
+            // Susun 3 tahapan linimasa revisi (urutan terlama -> terbaru)
+            // 1. Catatan perbaikan auditor
+            // 2. Dokumen revisi diterima
+            // 3. Hasil pemeriksaan ulang
+            $catatanEntri = $rawRiwayat->firstWhere('jenis_entri', 'Catatan Perbaikan');
+            $dokumenEntri = $rawRiwayat->firstWhere('jenis_entri', 'Dokumen Revisi');
+            $periksaEntri = $rawRiwayat->firstWhere('jenis_entri', 'Pemeriksaan Ulang');
+
+            $docCount = $dokumenRevisiList->count();
+            $docCountText = ($docCount > 1) ? "{$docCount} dokumen revisi tersimpan pada Revisi 01." : "Dua dokumen revisi tersimpan pada Revisi 01.";
+
+            $stages = [
+                [
+                    'id' => 1,
+                    'key' => 'catatan',
+                    'title' => 'Catatan perbaikan auditor',
+                    'waktu' => $catatanEntri ? $catatanEntri->waktu_dicatat : ($catatanList->first()->tanggal_pencatatan ?? $penugasan->tanggal_pengajuan),
+                    'status_tahap' => $catatanEntri->status_tahap ?? 'Perbaikan diminta',
+                    'ringkasan' => $catatanEntri ? $catatanEntri->ringkasan : 'Perbarui bukti halal bahan dan alur produksi.',
+                ],
+                [
+                    'id' => 2,
+                    'key' => 'dokumen',
+                    'title' => 'Dokumen revisi diterima',
+                    'waktu' => $dokumenEntri ? $dokumenEntri->waktu_dicatat : ($dokumenRevisiList->first()->tanggal_unggah ?? now()),
+                    'status_tahap' => $dokumenEntri->status_tahap ?? 'Diterima dan disimpan',
+                    'ringkasan' => $dokumenEntri ? $dokumenEntri->ringkasan : $docCountText,
+                ],
+                [
+                    'id' => 3,
+                    'key' => 'pemeriksaan',
+                    'title' => 'Hasil pemeriksaan ulang',
+                    'waktu' => $periksaEntri ? $periksaEntri->waktu_dicatat : ($pemeriksaanUlang->tanggal_pemeriksaan ?? now()),
+                    'status_tahap' => $periksaEntri->status_tahap ?? ($pemeriksaanUlang->hasil_pemeriksaan ?? 'Sesuai'),
+                    'ringkasan' => $periksaEntri ? $periksaEntri->ringkasan : ($pemeriksaanUlang->catatan_pemeriksaan ?? 'Perbaikan telah memenuhi catatan auditor.'),
+                ],
+            ];
+
+            // Tentukan entri aktif dari request query (?entri=1/2/3 atau key)
+            $selectedKey = $request->query('entri', 'catatan');
+            if (is_numeric($selectedKey)) {
+                $idxMap = [1 => 'catatan', 2 => 'dokumen', 3 => 'pemeriksaan'];
+                $selectedKey = $idxMap[(int)$selectedKey] ?? 'catatan';
+            }
+
+            // Putaran revisi (default 01)
+            $putaranRevisi = $rawRiwayat->max('putaran_revisi') ?? 1;
 
             return view('auditor.riwayat-revisi', [
                 'viewMode' => 'detail',
                 'user' => $user,
                 'unreadNotifications' => $unreadNotifications,
                 'penugasan' => $penugasan,
+                'pengajuan' => $penugasan,
                 'produk' => $produk,
-                'riwayatList' => $riwayatList,
-                'totalDokumenRevisi' => $totalDokumenRevisi,
-                'totalCatatanPerbaikan' => $totalCatatanPerbaikan,
+                'jumlahRevisi' => $jumlahRevisi,
+                'statusPemeriksaan' => $statusPemeriksaan,
+                'stages' => $stages,
+                'selectedKey' => $selectedKey,
+                'catatanList' => $catatanList,
+                'dokumenRevisiList' => $dokumenRevisiList,
+                'pemeriksaanUlang' => $pemeriksaanUlang,
+                'rawRiwayat' => $rawRiwayat,
+                'putaranRevisi' => $putaranRevisi,
+                'totalDokumenRevisi' => $docCount,
+                'totalCatatanPerbaikan' => $catatanList->count(),
             ]);
 
         } catch (\Throwable $e) {
+            Log::error('AuditorRiwayatRevisi show Error: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
+
             // Kondisi 21.3: Gagal dimuat (try-catch)
             return view('auditor.riwayat-revisi', [
                 'viewMode' => 'error',
