@@ -360,6 +360,7 @@
     }
     .btn-table-action:hover {
         background-color: #F6F8F6;
+        color: #103F35;
         border-color: #CBD9D0;
     }
 

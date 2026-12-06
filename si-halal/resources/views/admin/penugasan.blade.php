@@ -118,6 +118,68 @@
         outline: none;
         cursor: pointer;
     }
+    .pagination-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 20px;
+        border-top: 1px solid #EDF1EA;
+        font-size: 11px;
+        color: #6A7C70;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    .pagination-summary {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        line-height: 1.5;
+    }
+    .pagination-summary strong {
+        color: #203B2E;
+        font-weight: 600;
+    }
+    .pagination-links {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .page-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 32px;
+        height: 32px;
+        padding: 0 10px;
+        border: 1px solid #E3EAE5;
+        border-radius: 6px;
+        background: #FFFFFF;
+        color: #53665A;
+        font-size: 11px;
+        font-weight: 500;
+        text-decoration: none;
+        transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+    }
+    a.page-btn:hover {
+        border-color: #AFC2B5;
+        background: #F3F7F4;
+        color: #103F35;
+    }
+    a.page-btn:focus-visible {
+        outline: 2px solid #103F35;
+        outline-offset: 2px;
+    }
+    .page-btn.active {
+        border-color: #103F35;
+        background: #103F35;
+        color: #FFFFFF;
+        font-weight: 600;
+    }
+    .page-btn.disabled {
+        background: #F7F9F7;
+        color: #A3B5AA;
+        cursor: not-allowed;
+    }
 
     /* Status Pills */
     .pill-ditugaskan {
@@ -173,6 +235,7 @@
     }
     .btn-table-action:hover:not(:disabled) {
         background-color: #F6F8F6;
+        color: #103F35;
         border-color: #CBD9D0;
     }
     .btn-table-tugaskan {
@@ -420,7 +483,13 @@
                 </div>
 
                 <div class="pagination-bar">
-                    <div>Menampilkan 0 pengajuan</div>
+                    <div class="pagination-summary">
+                        <span>Menampilkan</span>
+                        <strong>0</strong>
+                        <span>dari</span>
+                        <strong>0</strong>
+                        <span>pengajuan</span>
+                    </div>
                 </div>
 
             @else
@@ -510,24 +579,42 @@
 
                 <!-- Pagination Bar -->
                 <div class="pagination-bar">
-                    <div>
-                        Menampilkan {{ $pengajuanList->firstItem() ?? 0 }}-{{ $pengajuanList->lastItem() ?? 0 }} dari {{ $pengajuanList->total() }} pengajuan
+                    <div class="pagination-summary">
+                        <span>Menampilkan</span>
+                        <strong>{{ number_format($pengajuanList->firstItem() ?? 0, 0, ',', '.') }}–{{ number_format($pengajuanList->lastItem() ?? 0, 0, ',', '.') }}</strong>
+                        <span>dari</span>
+                        <strong>{{ number_format($pengajuanList->total(), 0, ',', '.') }}</strong>
+                        <span>pengajuan</span>
                     </div>
 
                     @if ($pengajuanList->hasPages())
-                        <div class="pagination-links">
+                        @php
+                            $currentPage = $pengajuanList->currentPage();
+                            $lastPage = $pengajuanList->lastPage();
+                            $visiblePages = collect([1, $currentPage - 1, $currentPage, $currentPage + 1, $lastPage])
+                                ->filter(fn ($page) => $page >= 1 && $page <= $lastPage)
+                                ->unique()
+                                ->sort()
+                                ->values();
+                            $previousVisiblePage = null;
+                        @endphp
+                        <nav class="pagination-links" aria-label="Navigasi halaman pengajuan">
                             @if ($pengajuanList->onFirstPage())
                                 <span class="page-btn disabled">Sebelumnya</span>
                             @else
                                 <a href="{{ $pengajuanList->previousPageUrl() }}" class="page-btn">Sebelumnya</a>
                             @endif
 
-                            @foreach ($pengajuanList->getUrlRange(1, $pengajuanList->lastPage()) as $page => $url)
-                                @if ($page == $pengajuanList->currentPage())
-                                    <span class="page-btn active">{{ $page }}</span>
-                                @else
-                                    <a href="{{ $url }}" class="page-btn">{{ $page }}</a>
+                            @foreach ($visiblePages as $page)
+                                @if ($previousVisiblePage !== null && $page > $previousVisiblePage + 1)
+                                    <span class="page-btn disabled" aria-hidden="true">…</span>
                                 @endif
+                                @if ($page === $currentPage)
+                                    <span class="page-btn active" aria-current="page">{{ $page }}</span>
+                                @else
+                                    <a href="{{ $pengajuanList->url($page) }}" class="page-btn" aria-label="Halaman {{ $page }}">{{ $page }}</a>
+                                @endif
+                                @php $previousVisiblePage = $page; @endphp
                             @endforeach
 
                             @if ($pengajuanList->hasMorePages())
@@ -535,11 +622,11 @@
                             @else
                                 <span class="page-btn disabled">Berikutnya</span>
                             @endif
-                        </div>
+                        </nav>
                     @else
-                        <div class="pagination-links">
-                            <span class="page-btn active">1</span>
-                        </div>
+                        <nav class="pagination-links" aria-label="Navigasi halaman pengajuan">
+                            <span class="page-btn active" aria-current="page">1</span>
+                        </nav>
                     @endif
                 </div>
             @endif
