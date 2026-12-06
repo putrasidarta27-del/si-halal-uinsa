@@ -91,9 +91,6 @@ class AdminDashboardController extends Controller
             ->where('id_penerima', $user->id_user)
             ->where('sudah_dibaca', 0)
             ->count();
-        if ($unreadNotifications === 0) {
-            $unreadNotifications = DB::table('notifikasi')->where('sudah_dibaca', 0)->count();
-        }
 
         // 6. Latest Pengajuan list
         $latestPengajuan = DB::table('pengajuan')

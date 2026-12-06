@@ -15,7 +15,7 @@ class TarifPembayaranController extends Controller
             ->where('sudah_dibaca', 0)
             ->count();
 
-        return $unread ?: DB::table('notifikasi')->where('sudah_dibaca', 0)->count();
+        return $unread;
     }
 
     public function index()

@@ -502,7 +502,7 @@
                 <div class="page-subtitle">Penugasan, dokumen revisi, dan perubahan status untuk {{ $user->nama }} • Auditor</div>
             </div>
             <div class="header-sample-date">
-                Data contoh • {{ \App\Http\Controllers\AuditorNotifikasiController::formatTanggalSingkat(date('Y-m-d')) }}
+                Hari ini • {{ \App\Http\Controllers\AuditorNotifikasiController::formatTanggalSingkat(date('Y-m-d')) }}
             </div>
         </div>
 
@@ -647,7 +647,7 @@
 
             {{-- Footer Pagination --}}
             <div class="notif-footer-pagination">
-                <div>Menampilkan {{ $notifikasiList->count() }} data contoh</div>
+                <div>Menampilkan {{ $notifikasiList->count() }} notifikasi</div>
                 <div>Halaman 1 dari 1</div>
             </div>
         </div>
@@ -740,7 +740,7 @@
                 <div class="page-subtitle">Penugasan, dokumen revisi, dan perubahan status untuk {{ $user->nama }} • Auditor</div>
             </div>
             <div class="header-sample-date">
-                Data contoh • {{ \App\Http\Controllers\AuditorNotifikasiController::formatTanggalSingkat(date('Y-m-d')) }}
+                Hari ini • {{ \App\Http\Controllers\AuditorNotifikasiController::formatTanggalSingkat(date('Y-m-d')) }}
             </div>
         </div>
 
@@ -813,7 +813,7 @@
                 <div class="page-subtitle">Penugasan, dokumen revisi, dan perubahan status untuk {{ $user->nama }} • Auditor</div>
             </div>
             <div class="header-sample-date">
-                Data contoh • {{ \App\Http\Controllers\AuditorNotifikasiController::formatTanggalSingkat(date('Y-m-d')) }}
+                Hari ini • {{ \App\Http\Controllers\AuditorNotifikasiController::formatTanggalSingkat(date('Y-m-d')) }}
             </div>
         </div>
 

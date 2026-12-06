@@ -22,10 +22,6 @@ class LaporanController extends Controller
             ->where('sudah_dibaca', 0)
             ->count();
 
-        if ($unread === 0) {
-            $unread = DB::table('notifikasi')->where('sudah_dibaca', 0)->count();
-        }
-
         return $unread;
     }
 

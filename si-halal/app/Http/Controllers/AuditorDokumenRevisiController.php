@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AuditorNotificationQuery;
 use App\Support\FindingDeduplicator;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -17,16 +18,9 @@ class AuditorDokumenRevisiController extends Controller
      */
     protected function getUnreadNotifications($userId)
     {
-        $unread = DB::table('notifikasi')
-            ->where('id_penerima', $userId)
+        return AuditorNotificationQuery::forUser($userId)
             ->where('sudah_dibaca', 0)
             ->count();
-
-        if ($unread === 0) {
-            $unread = DB::table('notifikasi')->where('sudah_dibaca', 0)->count();
-        }
-
-        return $unread;
     }
 
     /**

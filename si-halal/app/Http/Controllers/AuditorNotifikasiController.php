@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AuditorNotificationQuery;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -69,8 +70,7 @@ class AuditorNotifikasiController extends Controller
      */
     protected function getUnreadCount($userId)
     {
-        return DB::table('notifikasi')
-            ->where('id_penerima', $userId)
+        return AuditorNotificationQuery::forUser($userId)
             ->where('sudah_dibaca', 0)
             ->count();
     }
@@ -85,12 +85,9 @@ class AuditorNotifikasiController extends Controller
 
         try {
             // Hitung kartu ringkasan untuk notifikasi milik auditor yang login
-            $totalNotifikasi = DB::table('notifikasi')
-                ->where('id_penerima', $userId)
-                ->count();
+            $totalNotifikasi = AuditorNotificationQuery::forUser($userId)->count();
 
-            $unreadCount = DB::table('notifikasi')
-                ->where('id_penerima', $userId)
+            $unreadCount = AuditorNotificationQuery::forUser($userId)
                 ->where('sudah_dibaca', 0)
                 ->count();
 
@@ -109,10 +106,9 @@ class AuditorNotifikasiController extends Controller
             }
 
             // Query daftar notifikasi milik auditor yang login
-            $query = DB::table('notifikasi')
+            $query = AuditorNotificationQuery::forUser($userId)
                 ->leftJoin('pengajuan', 'notifikasi.id_pengajuan', '=', 'pengajuan.id_pengajuan')
                 ->leftJoin('pelaku_usaha', 'pengajuan.id_pelaku_usaha', '=', 'pelaku_usaha.id_pelaku_usaha')
-                ->where('notifikasi.id_penerima', $userId)
                 ->select(
                     'notifikasi.*',
                     'pengajuan.nomor_pengajuan',
@@ -180,11 +176,10 @@ class AuditorNotifikasiController extends Controller
 
         try {
             // Cari notifikasi berdasarkan ID dan pastikan milik auditor yang login (Aturan #4)
-            $notifikasi = DB::table('notifikasi')
+            $notifikasi = AuditorNotificationQuery::forUser($userId)
                 ->leftJoin('pengajuan', 'notifikasi.id_pengajuan', '=', 'pengajuan.id_pengajuan')
                 ->leftJoin('pelaku_usaha', 'pengajuan.id_pelaku_usaha', '=', 'pelaku_usaha.id_pelaku_usaha')
                 ->where('notifikasi.id_notifikasi', $id)
-                ->where('notifikasi.id_penerima', $userId)
                 ->select(
                     'notifikasi.*',
                     'pengajuan.nomor_pengajuan',
@@ -202,9 +197,8 @@ class AuditorNotifikasiController extends Controller
 
             // Tandai sudah_dibaca = 1 dan waktu_dibaca = sekarang (Aturan #2)
             if ($notifikasi->sudah_dibaca == 0) {
-                DB::table('notifikasi')
+                AuditorNotificationQuery::forUser($userId)
                     ->where('id_notifikasi', $notifikasi->id_notifikasi)
-                    ->where('id_penerima', $userId)
                     ->update([
                         'sudah_dibaca' => 1,
                         'waktu_dibaca' => Carbon::now(),
@@ -250,9 +244,8 @@ class AuditorNotifikasiController extends Controller
     {
         $userId = Auth::id();
 
-        DB::table('notifikasi')
+        AuditorNotificationQuery::forUser($userId)
             ->where('id_notifikasi', $id)
-            ->where('id_penerima', $userId)
             ->update([
                 'sudah_dibaca' => 1,
                 'waktu_dibaca' => Carbon::now(),
@@ -268,8 +261,7 @@ class AuditorNotifikasiController extends Controller
     {
         $userId = Auth::id();
 
-        DB::table('notifikasi')
-            ->where('id_penerima', $userId)
+        AuditorNotificationQuery::forUser($userId)
             ->where('sudah_dibaca', 0)
             ->update([
                 'sudah_dibaca' => 1,
