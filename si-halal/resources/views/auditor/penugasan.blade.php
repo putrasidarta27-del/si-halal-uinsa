@@ -1345,21 +1345,25 @@
                                     </span>
                                 </td>
                                 <td>
-                                    @if($doc->ukuran_file)
-                                        PDF • {{ $doc->ukuran_file > 1024 ? number_format($doc->ukuran_file / 1024, 1) . ' MB' : $doc->ukuran_file . ' KB' }}
-                                    @elseif($doc->status_dokumen === 'Tersedia')
-                                        PDF • 1.2 MB
+                                    @php
+                                        $documentExtension = strtoupper(pathinfo($doc->nama_file ?? $doc->path_file ?? '', PATHINFO_EXTENSION));
+                                    @endphp
+                                    @if($doc->nama_file)
+                                        {{ $documentExtension ?: 'Berkas' }}
+                                        @if($doc->ukuran_file)
+                                            • {{ $doc->ukuran_file > 1024 ? number_format($doc->ukuran_file / 1024, 1) . ' MB' : $doc->ukuran_file . ' KB' }}
+                                        @endif
                                     @else
                                         -
                                     @endif
                                 </td>
                                 <td style="text-align: right;">
-                                    @if($doc->status_dokumen === 'Tersedia' || !empty($doc->nama_file))
-                                        <button type="button" class="btn-table-action" onclick="openPreviewModal('{{ addslashes($doc->nama_dokumen) }}', '{{ addslashes($doc->nama_file ?? 'dokumen_' . $doc->id_dokumen . '.pdf') }}', '{{ $doc->status_dokumen }}')">
-                                            Pratinjau
-                                        </button>
+                                    @if(!empty($doc->path_file))
+                                        <a href="{{ route('auditor.dokumen.file', $doc->id_dokumen) }}" class="btn-table-action" target="_blank" rel="noopener">
+                                            Buka Dokumen
+                                        </a>
                                     @else
-                                        <span style="color: #9CA3AF; font-size: 11px;">-</span>
+                                        <span style="color: #9CA3AF; font-size: 11px;">Berkas belum tersedia</span>
                                     @endif
                                 </td>
                             </tr>
@@ -1403,41 +1407,6 @@
                     </div>
                 </div>
             @endif
-        </div>
-    </div>
-
-    {{-- Modal Pratinjau Dokumen --}}
-    <div class="modal-backdrop-custom" id="previewModal">
-        <div class="modal-box-custom">
-            <div class="modal-header-custom">
-                <h3 class="modal-title-custom" id="modalDocTitle">Pratinjau Dokumen</h3>
-                <button type="button" class="modal-close-btn" onclick="closePreviewModal()">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                </button>
-            </div>
-            <div class="modal-body-custom">
-                <div style="background: #F7FAF8; border: 1px solid #E3EAE5; border-radius: 8px; padding: 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 12px;">
-                    <div style="width: 40px; height: 40px; border-radius: 6px; background: #E9EFEA; display: flex; align-items: center; justify-content: center; color: #103F35;">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                            <polyline points="14 2 14 8 20 8"></polyline>
-                        </svg>
-                    </div>
-                    <div>
-                        <div id="modalFileName" style="font-weight: 600; font-size: 13px; color: #203B2E;">dokumen.pdf</div>
-                        <div id="modalFileStatus" style="font-size: 11px; color: #6A7C70; margin-top: 2px;">Status: Tersedia</div>
-                    </div>
-                </div>
-                <p style="margin: 0; color: #6A7C70; font-size: 12px; line-height: 1.5;">
-                    Dokumen ini diunggah oleh pelaku usaha sebagai kelengkapan persyaratan sertifikasi halal. Auditor memiliki akses hanya-lihat untuk melakukan pemeriksaan awal kesesuaian dokumen.
-                </p>
-            </div>
-            <div class="modal-footer-custom">
-                <button type="button" class="btn-table-action" onclick="closePreviewModal()">Tutup</button>
-            </div>
         </div>
     </div>
 
@@ -1505,24 +1474,6 @@
         if (activeBtn) activeBtn.classList.add('active');
         if (activePane) activePane.classList.add('active');
     }
-
-    function openPreviewModal(docTitle, fileName, docStatus) {
-        document.getElementById('modalDocTitle').innerText = docTitle;
-        document.getElementById('modalFileName').innerText = fileName;
-        document.getElementById('modalFileStatus').innerText = 'Status: ' + docStatus;
-        document.getElementById('previewModal').classList.add('active');
-    }
-
-    function closePreviewModal() {
-        document.getElementById('previewModal').classList.remove('active');
-    }
-
-    // Tangani escape key untuk modal
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') {
-            closePreviewModal();
-        }
-    });
 
     // Inisialisasi tab berdasarkan hash atau query URL jika ada
     document.addEventListener('DOMContentLoaded', function() {

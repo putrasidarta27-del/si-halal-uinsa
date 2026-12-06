@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\FindingDeduplicator;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -156,9 +157,11 @@ class LaporanController extends Controller
             ->join('pemeriksaan', 'catatan_perbaikan.id_pemeriksaan', '=', 'pemeriksaan.id_pemeriksaan')
             ->join('penugasan', 'pemeriksaan.id_penugasan', '=', 'penugasan.id_penugasan')
             ->where('penugasan.id_pengajuan', $idPengajuan)
+            ->whereNull('catatan_perbaikan.deleted_at')
             ->select('catatan_perbaikan.*', 'pemeriksaan.putaran_ke')
             ->orderBy('catatan_perbaikan.id_catatan', 'asc')
             ->get();
+        $catatanList = FindingDeduplicator::group($catatanList);
 
         $riwayatUlang = DB::table('riwayat_revisi')
             ->where('id_pengajuan', $idPengajuan)
@@ -224,7 +227,9 @@ class LaporanController extends Controller
 
         $resolved = [
             'ringkasan_hasil' => ($laporan && !$isEmptyVal($laporan->ringkasan_hasil ?? null)) ? $laporan->ringkasan_hasil : $defaultRingkasan,
-            'temuan' => ($laporan && !$isEmptyVal($laporan->temuan ?? null)) ? $laporan->temuan : $defaultTemuan,
+            'temuan' => ($laporan && !$isEmptyVal($laporan->temuan ?? null))
+                ? FindingDeduplicator::uniqueLines($laporan->temuan)
+                : $defaultTemuan,
             'hasil_pemeriksaan_ulang' => ($laporan && !$isEmptyVal($laporan->hasil_pemeriksaan_ulang ?? null)) ? $laporan->hasil_pemeriksaan_ulang : $defaultPemeriksaanUlang,
             'kesimpulan' => ($laporan && !$isEmptyVal($laporan->kesimpulan ?? null)) ? $laporan->kesimpulan : $defaultKesimpulan,
             'default_ringkasan' => $defaultRingkasan,

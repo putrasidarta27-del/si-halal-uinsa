@@ -6,6 +6,8 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class AuditorPenugasanController extends Controller
 {
@@ -166,11 +168,7 @@ class AuditorPenugasanController extends Controller
                 ->join('pengajuan', 'penugasan.id_pengajuan', '=', 'pengajuan.id_pengajuan')
                 ->join('pelaku_usaha', 'pengajuan.id_pelaku_usaha', '=', 'pelaku_usaha.id_pelaku_usaha')
                 ->where('penugasan.id_auditor', $user->id_user)
-                ->where(function ($q) use ($id) {
-                    $q->where('penugasan.id_penugasan', $id)
-                      ->orWhere('pengajuan.id_pengajuan', $id)
-                      ->orWhere('pengajuan.nomor_pengajuan', $id);
-                })
+                ->where('penugasan.id_penugasan', $id)
                 ->select(
                     'penugasan.*',
                     'pengajuan.id_pengajuan',
@@ -245,5 +243,52 @@ class AuditorPenugasanController extends Controller
                 'errorMessage' => $e->getMessage(),
             ]);
         }
+    }
+
+    public function serveDocument($idDokumen)
+    {
+        $user = Auth::user();
+        $dokumen = DB::table('dokumen')
+            ->join('penugasan', 'dokumen.id_pengajuan', '=', 'penugasan.id_pengajuan')
+            ->where('penugasan.id_auditor', $user->id_user)
+            ->where('dokumen.id_dokumen', $idDokumen)
+            ->select('dokumen.*')
+            ->first();
+
+        if (!$dokumen || empty($dokumen->path_file)) {
+            abort(404, 'Berkas dokumen tidak ditemukan.');
+        }
+
+        $relativePath = ltrim(str_replace('\\', '/', $dokumen->path_file), '/');
+        $storagePrefix = 'dokumen/' . $dokumen->id_pengajuan . '/';
+
+        if (Str::startsWith($relativePath, $storagePrefix)) {
+            if (!Storage::disk('public')->exists($relativePath)) {
+                abort(404, 'Berkas dokumen tidak ditemukan.');
+            }
+
+            $absolutePath = Storage::disk('public')->path($relativePath);
+        } elseif (Str::startsWith($relativePath, 'uploads/')) {
+            $uploadsRoot = realpath(public_path('uploads'));
+            $absolutePath = realpath(public_path($relativePath));
+
+            if (
+                $absolutePath === false
+                || $uploadsRoot === false
+                || !Str::startsWith($absolutePath, $uploadsRoot . DIRECTORY_SEPARATOR)
+            ) {
+                abort(404, 'Berkas dokumen tidak ditemukan.');
+            }
+        } else {
+            abort(404, 'Berkas dokumen tidak ditemukan.');
+        }
+
+        $mimeType = mime_content_type($absolutePath) ?: 'application/octet-stream';
+        $fileName = str_replace(["\r", "\n", '"'], '', basename($dokumen->nama_file ?: $relativePath));
+
+        return response()->file($absolutePath, [
+            'Content-Type' => $mimeType,
+            'Content-Disposition' => 'inline; filename="' . $fileName . '"',
+        ]);
     }
 }

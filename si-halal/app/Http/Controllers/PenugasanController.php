@@ -6,7 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PenugasanController extends Controller
 {
@@ -193,12 +193,6 @@ class PenugasanController extends Controller
             return redirect()->route('admin.penugasan')->with('error', 'Data pengajuan tidak ditemukan.');
         }
 
-        // Cek jika sudah ditugaskan
-        $existing = DB::table('penugasan')->where('id_pengajuan', $id)->first();
-        if ($existing) {
-            return redirect()->route('admin.penugasan.detail', $id);
-        }
-
         $pelaku = DB::table('pelaku_usaha')->where('id_pelaku_usaha', $pengajuan->id_pelaku_usaha)->first();
         $pembayaran = DB::table('pembayaran')->where('id_pengajuan', $id)->first();
 
@@ -209,11 +203,19 @@ class PenugasanController extends Controller
 
         $produk = DB::table('produk')->where('id_pengajuan', $id)->first();
 
-        // Ambil daftar auditor aktif beserta hitungan beban tugas aktif
+        $existingAuditorIds = DB::table('penugasan')
+            ->where('id_pengajuan', $id)
+            ->pluck('id_auditor')
+            ->map(fn ($auditorId) => (int) $auditorId);
+
+        // Ambil auditor aktif yang belum ditugaskan ke pengajuan ini.
         $auditors = DB::table('users')
             ->where('role', 'Auditor')
             ->where('status_aktif', 1)
             ->where('status_verifikasi', 'Disetujui')
+            ->when($existingAuditorIds->isNotEmpty(), function ($query) use ($existingAuditorIds) {
+                $query->whereNotIn('id_user', $existingAuditorIds);
+            })
             ->get()
             ->map(function ($auditor) {
                 $bebanTugas = DB::table('penugasan')
@@ -234,6 +236,7 @@ class PenugasanController extends Controller
             'pembayaran' => $pembayaran,
             'produk' => $produk,
             'auditors' => $auditors,
+            'assignedAuditorCount' => $existingAuditorIds->count(),
         ]);
     }
 
@@ -252,7 +255,7 @@ class PenugasanController extends Controller
 
         $request->validate([
             'id_auditor' => ['required', 'array', 'min:1'],
-            'id_auditor.*' => ['required', 'exists:users,id_user'],
+            'id_auditor.*' => ['required', 'distinct', 'exists:users,id_user'],
             'catatan_penugasan' => ['nullable', 'string'],
         ], [
             'id_auditor.required' => 'Pilih minimal satu auditor untuk ditugaskan.',
@@ -274,17 +277,19 @@ class PenugasanController extends Controller
                 throw new \Exception('Pembayaran belum Terverifikasi: pengajuan belum dapat ditugaskan.');
             }
 
-            // Validasi jika pengajuan sudah memiliki penugasan
-            $existingCount = DB::table('penugasan')->where('id_pengajuan', $id)->count();
-            if ($existingCount > 0) {
-                throw new \Exception('Pengajuan ini sudah memiliki penugasan auditor sebelumnya.');
-            }
-
             $catatan = $request->input('catatan_penugasan');
             $assignedAuditors = [];
 
-            // 1. Insert penugasan untuk setiap auditor yang dipilih
+            // Tambahkan auditor baru tanpa mengulang penugasan yang sudah ada.
             foreach ($inputAuditors as $audId) {
+                $alreadyAssigned = DB::table('penugasan')
+                    ->where('id_pengajuan', $id)
+                    ->where('id_auditor', $audId)
+                    ->exists();
+                if ($alreadyAssigned) {
+                    throw new \Exception('Auditor yang dipilih sudah ditugaskan pada pengajuan ini. Pilih auditor lain.');
+                }
+
                 $auditor = DB::table('users')->where('id_user', $audId)->first();
                 if (!$auditor || $auditor->role !== 'Auditor') {
                     throw new \Exception('Pengguna yang dipilih bukan seorang Auditor.');
@@ -365,6 +370,201 @@ class PenugasanController extends Controller
             ->with('success', $countStr . ' telah ditetapkan. Notifikasi penugasan berhasil dikirim.');
     }
 
+    public function updateAuditor(Request $request, $id, $assignmentId)
+    {
+        $validated = $request->validate([
+            'id_auditor' => ['required', 'integer', 'exists:users,id_user'],
+        ]);
+
+        $result = DB::transaction(function () use ($validated, $id, $assignmentId) {
+            $assignment = DB::table('penugasan')
+                ->where('id_pengajuan', $id)
+                ->where('id_penugasan', $assignmentId)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$assignment) {
+                throw ValidationException::withMessages([
+                    'assignment' => 'Data penugasan tidak ditemukan.',
+                ]);
+            }
+
+            $this->assertAssignmentCanBeChanged($assignment);
+
+            if ((int) $assignment->id_auditor === (int) $validated['id_auditor']) {
+                return 'unchanged';
+            }
+
+            $newAuditor = DB::table('users')
+                ->where('id_user', $validated['id_auditor'])
+                ->where('role', 'Auditor')
+                ->where('status_aktif', 1)
+                ->where('status_verifikasi', 'Disetujui')
+                ->first();
+
+            if (!$newAuditor) {
+                throw ValidationException::withMessages([
+                    'id_auditor' => 'Auditor pengganti harus aktif dan sudah disetujui.',
+                ]);
+            }
+
+            $duplicate = DB::table('penugasan')
+                ->where('id_pengajuan', $id)
+                ->where('id_auditor', $newAuditor->id_user)
+                ->where('id_penugasan', '!=', $assignmentId)
+                ->exists();
+
+            if ($duplicate) {
+                throw ValidationException::withMessages([
+                    'id_auditor' => 'Auditor tersebut sudah ditugaskan pada pengajuan ini.',
+                ]);
+            }
+
+            $pengajuan = DB::table('pengajuan')->where('id_pengajuan', $id)->first();
+            $oldAuditor = DB::table('users')->where('id_user', $assignment->id_auditor)->first();
+
+            DB::table('penugasan')
+                ->where('id_penugasan', $assignmentId)
+                ->update([
+                    'id_auditor' => $newAuditor->id_user,
+                    'id_admin' => Auth::id(),
+                    'tanggal_penugasan' => now(),
+                ]);
+
+            DB::table('riwayat_status')->insert([
+                'id_pengajuan' => $id,
+                'id_user' => Auth::id(),
+                'status_lama' => $pengajuan->status_pengajuan,
+                'status_baru' => $pengajuan->status_pengajuan,
+                'waktu_perubahan' => now(),
+                'keterangan' => 'Auditor penugasan diubah dari ' . $oldAuditor->nama . ' menjadi ' . $newAuditor->nama . '.',
+            ]);
+
+            $this->notifyAssignmentAuditor(
+                $oldAuditor,
+                $pengajuan,
+                'Perubahan Penugasan: ' . $pengajuan->nomor_pengajuan,
+                'Penugasan Anda untuk pengajuan ' . $pengajuan->nomor_pengajuan . ' telah dialihkan kepada auditor lain.'
+            );
+            $this->notifyAssignmentAuditor(
+                $newAuditor,
+                $pengajuan,
+                'Penugasan Baru: ' . $pengajuan->nomor_pengajuan,
+                'Anda ditugaskan untuk melakukan pemeriksaan pengajuan ' . $pengajuan->nomor_pengajuan . '.'
+            );
+
+            return 'updated';
+        });
+
+        $message = $result === 'unchanged'
+            ? 'Auditor tidak berubah.'
+            : 'Auditor penugasan berhasil diperbarui.';
+
+        return redirect()->route('admin.penugasan.detail', $id)
+            ->with('assignment_success', $message);
+    }
+
+    public function deleteAuditor($id, $assignmentId)
+    {
+        $remainingAssignments = DB::transaction(function () use ($id, $assignmentId) {
+            $assignment = DB::table('penugasan')
+                ->where('id_pengajuan', $id)
+                ->where('id_penugasan', $assignmentId)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$assignment) {
+                throw ValidationException::withMessages([
+                    'assignment' => 'Data penugasan tidak ditemukan.',
+                ]);
+            }
+
+            $this->assertAssignmentCanBeChanged($assignment);
+
+            $pengajuan = DB::table('pengajuan')
+                ->where('id_pengajuan', $id)
+                ->lockForUpdate()
+                ->first();
+            $auditor = DB::table('users')->where('id_user', $assignment->id_auditor)->first();
+
+            DB::table('penugasan')->where('id_penugasan', $assignmentId)->delete();
+
+            $remainingAssignments = DB::table('penugasan')
+                ->where('id_pengajuan', $id)
+                ->count();
+
+            if ($remainingAssignments === 0) {
+                DB::table('pengajuan')->where('id_pengajuan', $id)->update([
+                    'status_pengajuan' => 'Menunggu Verifikasi',
+                ]);
+            }
+
+            DB::table('riwayat_status')->insert([
+                'id_pengajuan' => $id,
+                'id_user' => Auth::id(),
+                'status_lama' => $pengajuan->status_pengajuan,
+                'status_baru' => $remainingAssignments === 0 ? 'Menunggu Verifikasi' : $pengajuan->status_pengajuan,
+                'waktu_perubahan' => now(),
+                'keterangan' => 'Penugasan auditor ' . $auditor->nama . ' dihapus oleh Admin.',
+            ]);
+
+            $this->notifyAssignmentAuditor(
+                $auditor,
+                $pengajuan,
+                'Penugasan Dibatalkan: ' . $pengajuan->nomor_pengajuan,
+                'Penugasan Anda untuk pengajuan ' . $pengajuan->nomor_pengajuan . ' telah dibatalkan oleh Admin.'
+            );
+
+            return $remainingAssignments;
+        });
+
+        $destination = $remainingAssignments > 0
+            ? 'admin.penugasan.detail'
+            : 'admin.penugasan.show';
+
+        return redirect()->route($destination, $id)
+            ->with('assignment_success', 'Penugasan auditor berhasil dihapus.');
+    }
+
+    private function assertAssignmentCanBeChanged(object $assignment): void
+    {
+        if ($assignment->status_penugasan !== 'Ditugaskan') {
+            throw ValidationException::withMessages([
+                'assignment' => 'Penugasan yang sudah selesai tidak dapat diubah atau dihapus.',
+            ]);
+        }
+
+        $hasInspection = DB::table('pemeriksaan')
+            ->where('id_penugasan', $assignment->id_penugasan)
+            ->exists();
+        $hasReport = DB::table('laporan')
+            ->where('id_pengajuan', $assignment->id_pengajuan)
+            ->where('id_auditor', $assignment->id_auditor)
+            ->exists();
+
+        if ($hasInspection || $hasReport) {
+            throw ValidationException::withMessages([
+                'assignment' => 'Auditor tidak dapat diubah atau dihapus karena pemeriksaan sudah dimulai.',
+            ]);
+        }
+    }
+
+    private function notifyAssignmentAuditor(object $auditor, object $pengajuan, string $title, string $message): void
+    {
+        DB::table('notifikasi')->insert([
+            'id_penerima' => $auditor->id_user,
+            'id_pengajuan' => $pengajuan->id_pengajuan,
+            'kategori' => 'Penugasan Auditor',
+            'judul' => $title,
+            'isi' => $message,
+            'waktu_dibuat' => now(),
+            'sudah_dibaca' => 0,
+            'status_pengiriman' => 'Terkirim',
+            'waktu_dikirim' => now(),
+            'email_tujuan' => $auditor->email,
+        ]);
+    }
+
     /**
      * 5. Detail Penugasan (Frame 07.4 & Frame 07.6)
      */
@@ -410,14 +610,24 @@ class PenugasanController extends Controller
         ];
         $adminUser = DB::table('users')->where('id_user', $penugasan->id_admin)->first();
 
-        // Hitung beban tugas untuk tiap auditor yang ditugaskan
-        $penugasanList = $penugasanList->map(function ($item) {
+        // Hitung beban tugas dan kunci perubahan setelah pemeriksaan dimulai.
+        $penugasanList = $penugasanList->map(function ($item) use ($id) {
             $item->beban_tugas_aktif = DB::table('penugasan')
                 ->where('id_auditor', $item->id_auditor_user)
                 ->where('status_penugasan', 'Ditugaskan')
                 ->count();
+            $item->has_audit_activity = DB::table('pemeriksaan')
+                ->where('id_penugasan', $item->id_penugasan)
+                ->exists() || DB::table('laporan')
+                ->where('id_pengajuan', $id)
+                ->where('id_auditor', $item->id_auditor_user)
+                ->exists();
             return $item;
         });
+
+        $auditorOptions = DB::table('users')
+            ->where('role', 'Auditor')
+            ->get(['id_user', 'nama', 'status_aktif', 'status_verifikasi']);
 
         $bebanTugasAuditor = $penugasanList->first()->beban_tugas_aktif ?? 0;
 
@@ -442,6 +652,7 @@ class PenugasanController extends Controller
             'adminUser' => $adminUser,
             'bebanTugasAuditor' => $bebanTugasAuditor,
             'latestNotif' => $latestNotif,
+            'auditorOptions' => $auditorOptions,
         ]);
     }
 

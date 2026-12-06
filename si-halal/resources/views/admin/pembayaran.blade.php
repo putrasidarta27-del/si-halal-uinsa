@@ -153,6 +153,73 @@
         background-color: #F6F8F6;
         border-color: #CBD9D0;
     }
+    .btn-table-action:active,
+    .btn-table-action:focus-visible {
+        background-color: #E8F0EA;
+        color: #103F35;
+        border-color: #CBD9D0;
+    }
+
+    .payment-edit-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 18px;
+        margin-top: 16px;
+    }
+    .payment-edit-field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+    }
+    .payment-edit-field.full-width {
+        grid-column: 1 / -1;
+    }
+    .payment-edit-field label {
+        font-size: 11px;
+        font-weight: 600;
+        color: #203B2E;
+    }
+    .payment-edit-field input {
+        width: 100%;
+        min-height: 38px;
+        border: 1px solid #D5DFD8;
+        border-radius: 6px;
+        padding: 8px 10px;
+        font: inherit;
+        font-size: 12px;
+        color: #203B2E;
+        background: #FFFFFF;
+    }
+    .payment-edit-field input:focus {
+        outline: 2px solid rgba(16, 63, 53, 0.16);
+        border-color: #103F35;
+    }
+    .btn-payment-save {
+        background: #103F35;
+        color: #FFFFFF;
+        border: 0;
+        border-radius: 6px;
+        padding: 10px 18px;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .btn-payment-save:hover,
+    .btn-payment-save:active,
+    .btn-payment-save:focus-visible {
+        background: #0B3028;
+        color: #FFFFFF;
+    }
+    @media (max-width: 640px) {
+        .payment-edit-grid {
+            grid-template-columns: 1fr;
+        }
+        .payment-edit-field.full-width {
+            grid-column: auto;
+        }
+    }
 
     /* Pagination */
     .pagination-bar {
@@ -451,7 +518,7 @@
 
         @php
             $isSuccess = session('action_status') === 'saved';
-            $isError = session('db_error') || $errors->any();
+            $isError = session('db_error') || ($errors->any() && old('form_action') === 'verify');
             $isTerverifikasi = ($pembayaran->status_pembayaran === 'Terverifikasi');
             $hasBeenChecked = !empty($pembayaran->tanggal_verifikasi) || !empty($pembayaran->catatan_verifikasi);
         @endphp
@@ -654,6 +721,58 @@
                             </div>
                         @endif
                     </div>
+
+                    <form action="{{ route('admin.pembayaran.update', $pembayaran->id_pembayaran) }}" method="POST" enctype="multipart/form-data" style="border-top: 1px solid #EDF1EA; margin-top: 20px; padding-top: 18px;">
+                        @csrf
+                        @method('PUT')
+                        <input type="hidden" name="form_action" value="payment_details">
+                        <h4 style="font-size: 13px; font-weight: 600; color: #203B2E;">Ubah informasi pembayaran</h4>
+                        <p style="font-size: 11px; color: #6A7C70; margin-top: 4px;">Data pembayaran dicatat secara manual oleh admin. Berkas JPG, PNG, atau PDF (maksimal 5 MB).</p>
+
+                        @if ($errors->any() && old('form_action') === 'payment_details')
+                            <div role="alert" style="background: #FEF2F2; border: 1px solid #FCA5A5; color: #991B1B; padding: 10px 12px; border-radius: 6px; margin-top: 14px; font-size: 11px;">
+                                @foreach ($errors->all() as $error)
+                                    <div>{{ $error }}</div>
+                                @endforeach
+                            </div>
+                        @endif
+
+                        @if (session('payment_details_saved'))
+                            <div role="status" style="background: #EDF5EE; border: 1px solid #A7F3D0; color: #065F46; padding: 10px 12px; border-radius: 6px; margin-top: 14px; font-size: 11px;">
+                                Informasi pembayaran berhasil diperbarui.
+                            </div>
+                        @endif
+
+                        <div class="payment-edit-grid">
+                            <div class="payment-edit-field">
+                                <label for="nominal_tagihan">Nominal tagihan (Rp)</label>
+                                <input id="nominal_tagihan" name="nominal_tagihan" type="number" min="0" step="0.01" value="{{ old('nominal_tagihan', $pembayaran->nominal_tagihan) }}" required>
+                            </div>
+                            <div class="payment-edit-field">
+                                <label for="nominal_pembayaran">Nominal pembayaran (Rp)</label>
+                                <input id="nominal_pembayaran" name="nominal_pembayaran" type="number" min="0" step="0.01" value="{{ old('nominal_pembayaran', $pembayaran->nominal_pembayaran) }}">
+                            </div>
+                            <div class="payment-edit-field">
+                                <label for="metode_pembayaran">Metode pembayaran</label>
+                                <input id="metode_pembayaran" name="metode_pembayaran" type="text" maxlength="50" value="{{ old('metode_pembayaran', $pembayaran->metode_pembayaran ?? 'Transfer bank manual') }}" required>
+                            </div>
+                            <div class="payment-edit-field">
+                                <label for="nama_pengirim">Nama pengirim</label>
+                                <input id="nama_pengirim" name="nama_pengirim" type="text" maxlength="100" value="{{ old('nama_pengirim', $pembayaran->nama_pengirim) }}">
+                            </div>
+                            <div class="payment-edit-field">
+                                <label for="tanggal_pembayaran">Tanggal pembayaran</label>
+                                <input id="tanggal_pembayaran" name="tanggal_pembayaran" type="datetime-local" value="{{ old('tanggal_pembayaran', $pembayaran->tanggal_pembayaran ? \Carbon\Carbon::parse($pembayaran->tanggal_pembayaran)->format('Y-m-d\TH:i') : '') }}">
+                            </div>
+                            <div class="payment-edit-field">
+                                <label for="bukti_transfer">Unggah bukti transfer</label>
+                                <input id="bukti_transfer" name="bukti_transfer" type="file" accept=".jpg,.jpeg,.png,.pdf">
+                            </div>
+                            <div class="payment-edit-field full-width" style="align-items: flex-end;">
+                                <button type="submit" class="btn-payment-save">Simpan Informasi Pembayaran</button>
+                            </div>
+                        </div>
+                    </form>
                 </div>
 
                 <!-- Card 2: Status Log Box (Bawah Kiri) -->
@@ -721,6 +840,7 @@
 
                     <form id="form_verifikasi" action="{{ route('admin.pembayaran.verify', $pembayaran->id_pembayaran) }}" method="POST">
                         @csrf
+                        <input type="hidden" name="form_action" value="verify">
 
                         <!-- 3 Checkboxes -->
                         <div style="margin-bottom: 24px;">

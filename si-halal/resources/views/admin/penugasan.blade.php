@@ -512,6 +512,12 @@
             </div>
         </div>
 
+        @if (session('assignment_success'))
+            <div role="status" style="background-color: #EDF5EE; border: 1px solid #A7F3D0; color: #065F46; padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; font-size: 12px;">
+                {{ session('assignment_success') }}
+            </div>
+        @endif
+
         <!-- Status Banner (Light Green) -->
         <div style="background-color: #EDF5EE; border: 1px solid #A7F3D0; color: #065F46; padding: 14px 20px; border-radius: 8px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
             <div>
@@ -765,10 +771,15 @@
                     <div style="margin-bottom: 18px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
                         <div>
                             <h3 style="font-size: 15px; font-weight: 600; color: #203B2E;">Pilih Auditor</h3>
-                            <p style="font-size: 11px; color: #6A7C70; margin-top: 2px;">Pilih satu atau lebih auditor yang sesuai untuk pengajuan ini.</p>
+                            <p style="font-size: 11px; color: #6A7C70; margin-top: 2px;">
+                                Pilih satu atau lebih auditor yang sesuai untuk pengajuan ini.
+                                @if (($assignedAuditorCount ?? 0) > 0)
+                                    {{ $assignedAuditorCount }} auditor sudah ditugaskan; pilih auditor tambahan.
+                                @endif
+                            </p>
                         </div>
                         <span id="selected_counter_badge" style="background-color: #EDF5EE; color: #103F35; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 6px;">
-                            1 auditor dipilih
+                            {{ $auditors->isEmpty() ? '0 auditor dipilih' : '1 auditor dipilih' }}
                         </span>
                     </div>
 
@@ -785,7 +796,7 @@
 
                         <!-- Daftar Auditor Checkbox List -->
                         <div style="display: flex; flex-direction: column; gap: 10px; max-height: 380px; overflow-y: auto; padding-right: 4px; margin-bottom: 20px;">
-                            @foreach ($auditors as $aud)
+                            @forelse ($auditors as $aud)
                                 @php
                                     $isSelected = (is_array(old('id_auditor')) && in_array($aud->id_user, old('id_auditor'))) || (!old('id_auditor') && $loop->first);
                                 @endphp
@@ -824,14 +835,18 @@
                                         </div>
                                     </div>
                                 </label>
-                            @endforeach
+                            @empty
+                                <div style="padding: 14px; border: 1px solid #E3EAE5; border-radius: 8px; color: #6A7C70; font-size: 12px;">
+                                    Tidak ada auditor aktif yang tersedia untuk ditambahkan ke pengajuan ini.
+                                </div>
+                            @endforelse
                         </div>
 
                         <!-- Card Ringkasan Profil Auditor yang Dipilih -->
                         <div id="box_profil_auditor" style="background-color: #F8FAF9; border: 1px solid #E3EAE5; border-radius: 8px; padding: 16px 18px; margin-bottom: 22px;">
                             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
                                 <div style="font-size: 11px; font-weight: 600; color: #7B8B7F;">Auditor yang Dipilih</div>
-                                <span id="summary_count_text" style="font-size: 11px; font-weight: 600; color: #103F35;">1 auditor</span>
+                                <span id="summary_count_text" style="font-size: 11px; font-weight: 600; color: #103F35;">{{ $auditors->isEmpty() ? '0 auditor' : '1 auditor' }}</span>
                             </div>
                             <div id="selected_auditors_chips" style="display: flex; flex-direction: column; gap: 8px;">
                                 <!-- Rendered dynamically by JavaScript -->
@@ -853,8 +868,8 @@
                                 Batal
                             </a>
 
-                            <button type="button" class="btn-action-primary" style="background-color: #103F35; color: #FFFFFF; padding: 10px 24px; border-radius: 6px; font-size: 12px; font-weight: 600; border: none; cursor: pointer;" onclick="openConfirmModal()">
-                                Simpan Penugasan
+                            <button type="button" class="btn-action-primary" style="background-color: #103F35; color: #FFFFFF; padding: 10px 24px; border-radius: 6px; font-size: 12px; font-weight: 600; border: none; cursor: pointer;" onclick="openConfirmModal()" {{ $auditors->isEmpty() ? 'disabled' : '' }}>
+                                {{ ($assignedAuditorCount ?? 0) > 0 ? 'Tambah Auditor' : 'Simpan Penugasan' }}
                             </button>
                         </div>
                     </form>
@@ -901,7 +916,7 @@
                     </button>
 
                     <button type="button" class="btn-action-primary" style="background-color: #103F35; color: #FFFFFF; padding: 10px 24px; border-radius: 6px; font-size: 12px; font-weight: 600; border: none; cursor: pointer;" onclick="submitPenugasanForm()">
-                        Ya, Tugaskan Auditor
+                        {{ ($assignedAuditorCount ?? 0) > 0 ? 'Ya, Tambahkan Auditor' : 'Ya, Tugaskan Auditor' }}
                     </button>
                 </div>
             </div>
@@ -933,11 +948,27 @@
                 <p>Rincian penugasan auditor untuk pemeriksaan pengajuan sertifikasi halal.</p>
             </div>
             <div>
-                <a href="{{ route('admin.penugasan') }}" class="btn-table-action" style="padding: 8px 16px; font-size: 12px;">
-                    Kembali ke Daftar
-                </a>
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <a href="{{ route('admin.penugasan.choose', $pengajuan->id_pengajuan) }}" class="btn-action-primary" style="background-color: #103F35; color: #FFFFFF; padding: 8px 16px; border-radius: 6px; font-size: 12px; font-weight: 600; display: inline-block;">
+                        Tambah Auditor
+                    </a>
+                    <a href="{{ route('admin.penugasan') }}" class="btn-table-action" style="padding: 8px 16px; font-size: 12px;">
+                        Kembali ke Daftar
+                    </a>
+                </div>
             </div>
         </div>
+
+        @if (session('assignment_success'))
+            <div role="status" style="background-color: #EDF5EE; border: 1px solid #A7F3D0; color: #065F46; padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; font-size: 12px;">
+                {{ session('assignment_success') }}
+            </div>
+        @endif
+        @if (session('error') || $errors->any())
+            <div role="alert" style="background-color: #FEF2F2; border: 1px solid #F87171; color: #991B1B; padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; font-size: 12px;">
+                {{ session('error') ?? $errors->first() }}
+            </div>
+        @endif
 
         <!-- Status Banner -->
         @if ($isNotifWarning)
@@ -1078,6 +1109,14 @@
                     <!-- Profil Box Auditor yang Ditugaskan -->
                     <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 22px;">
                         @foreach ($penugasanList ?? [$penugasan] as $tugasItem)
+                            @php
+                                $auditorsAssignedElsewhere = $penugasanList
+                                    ->where('id_penugasan', '!=', $tugasItem->id_penugasan)
+                                    ->pluck('id_auditor_user')
+                                    ->map(fn ($auditorId) => (int) $auditorId)
+                                    ->all();
+                                $canManageAssignment = $tugasItem->status_penugasan === 'Ditugaskan' && !$tugasItem->has_audit_activity;
+                            @endphp
                             <div style="background-color: #F8FAF9; border: 1px solid #E3EAE5; border-radius: 8px; padding: 16px 18px;">
                                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;">
                                     <div style="font-size: 14px; font-weight: 700; color: #203B2E;">
@@ -1124,6 +1163,38 @@
                                 <div style="font-size: 11px; color: #6A7C70; border-top: 1px solid #EDF1EA; padding-top: 8px;">
                                     {{ $tugasItem->email_auditor ?? $tugasItem->email ?? $auditorUser->email }}
                                 </div>
+
+                                @if ($canManageAssignment)
+                                    <div style="display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 14px;">
+                                        <form action="{{ route('admin.penugasan.auditor.update', [$pengajuan->id_pengajuan, $tugasItem->id_penugasan]) }}" method="POST" style="display: flex; align-items: flex-end; gap: 8px; flex: 1; min-width: 230px; margin: 0;">
+                                            @csrf
+                                            @method('PUT')
+                                            <div style="flex: 1;">
+                                                <label for="auditor_{{ $tugasItem->id_penugasan }}" style="display: block; font-size: 10px; font-weight: 600; color: #6A7C70; margin-bottom: 4px;">Ganti auditor</label>
+                                                <select id="auditor_{{ $tugasItem->id_penugasan }}" name="id_auditor" required style="width: 100%; min-height: 36px; border: 1px solid #D5DFD8; border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 11px; color: #203B2E; background: #FFFFFF;">
+                                                    @foreach ($auditorOptions as $auditorOption)
+                                                        @if ((int) $auditorOption->id_user === (int) $tugasItem->id_auditor_user || ($auditorOption->status_aktif && $auditorOption->status_verifikasi === 'Disetujui' && !in_array((int) $auditorOption->id_user, $auditorsAssignedElsewhere, true)))
+                                                            <option value="{{ $auditorOption->id_user }}" {{ (int) $auditorOption->id_user === (int) $tugasItem->id_auditor_user ? 'selected' : '' }}>
+                                                                {{ $auditorOption->nama }}{{ (int) $auditorOption->id_user === (int) $tugasItem->id_auditor_user ? ' (saat ini)' : '' }}
+                                                            </option>
+                                                        @endif
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                            <button type="submit" class="btn-action-secondary" style="padding: 9px 12px; font-size: 11px; border: 0; cursor: pointer;">Simpan</button>
+                                        </form>
+
+                                        <form action="{{ route('admin.penugasan.auditor.delete', [$pengajuan->id_pengajuan, $tugasItem->id_penugasan]) }}" method="POST" style="margin: 0;" onsubmit="return confirm('Hapus penugasan auditor ini?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" style="padding: 9px 12px; border: 1px solid #FECACA; border-radius: 6px; background: #FEF2F2; color: #B91C1C; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer;">Hapus Auditor</button>
+                                        </form>
+                                    </div>
+                                @else
+                                    <div style="margin-top: 12px; color: #89661E; font-size: 11px;">
+                                        Penugasan tidak dapat diubah karena pemeriksaan sudah dimulai atau selesai.
+                                    </div>
+                                @endif
                             </div>
                         @endforeach
                     </div>

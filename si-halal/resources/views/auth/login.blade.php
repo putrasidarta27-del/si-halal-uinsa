@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Masuk • SI-HALAL LPH UINSA</title>
+    <title>Masuk {{ ($loginRole ?? 'admin') === 'admin' ? 'Admin' : 'Auditor' }} • SI-HALAL LPH UINSA</title>
     
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -237,6 +237,11 @@
             padding-right: 48px;
         }
 
+        .input-password::-ms-reveal,
+        .input-password::-ms-clear {
+            display: none;
+        }
+
         .btn-toggle-password {
             position: absolute;
             right: 4px;
@@ -412,8 +417,10 @@
 
             <div class="login-card">
                 <div class="card-gold-accent"></div>
-                <h2 class="card-title">Selamat Datang</h2>
-                <p class="card-subtitle">Masuk menggunakan akun yang terdaftar.</p>
+                <h2 class="card-title">Masuk {{ ($loginRole ?? 'admin') === 'admin' ? 'Admin' : 'Auditor' }}</h2>
+                <p class="card-subtitle">
+                    {{ ($loginRole ?? 'admin') === 'admin' ? 'Gunakan akun Admin LPH untuk mengelola sistem.' : 'Gunakan akun Auditor untuk melihat penugasan dan pemeriksaan.' }}
+                </p>
 
                 @if (isset($errors) && $errors->any() && !session('account_pending'))
                     <div class="alert-danger">
@@ -423,7 +430,7 @@
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('login.post') }}">
+                <form method="POST" action="{{ ($loginRole ?? 'admin') === 'admin' ? route('login.post') : route('login.auditor.post') }}">
                     @csrf
 
                     <!-- Username / Email Field -->
@@ -455,8 +462,8 @@
                                 placeholder="Masukkan password" 
                                 required
                             >
-                            <button type="button" class="btn-toggle-password" id="togglePasswordBtn" title="Tampilkan/Sembunyikan password">
-                                <img src="{{ asset('images/eye.svg') }}" alt="Toggle" width="20" height="20">
+                            <button type="button" class="btn-toggle-password" id="togglePasswordBtn" title="Tampilkan password" aria-label="Tampilkan password" aria-pressed="false">
+                                <img src="{{ asset('images/eye.svg') }}" alt="" width="20" height="20">
                             </button>
                         </div>
                     </div>
@@ -467,9 +474,14 @@
                         <img src="{{ asset('images/arrow-right.svg') }}" alt="Masuk" width="17" height="17">
                     </button>
 
-                    <!-- Link Daftar sebagai Auditor -->
+                    <!-- Links to the separate role-specific login pages -->
                     <div style="text-align: center; margin-top: 14px; font-size: 12px; color: #6A7C70;">
-                        Belum punya akun? <a href="{{ route('register') }}" style="color: #103F35; font-weight: 600; text-decoration: none;">Daftar sebagai Auditor</a>
+                        @if (($loginRole ?? 'admin') === 'admin')
+                            Auditor? <a href="{{ route('login.auditor') }}" style="color: #103F35; font-weight: 600; text-decoration: none;">Masuk di sini</a>
+                        @else
+                            Admin LPH? <a href="{{ route('login.admin') }}" style="color: #103F35; font-weight: 600; text-decoration: none;">Masuk di sini</a>
+                            <br><span style="display: inline-block; margin-top: 8px;">Belum punya akun? <a href="{{ route('register') }}" style="color: #103F35; font-weight: 600; text-decoration: none;">Daftar sebagai Auditor</a></span>
+                        @endif
                     </div>
 
                     <!-- Divider -->
@@ -479,8 +491,8 @@
                     <div class="info-box">
                         <img src="{{ asset('images/info.svg') }}" alt="Informasi" class="info-icon">
                         <div>
-                            <div class="info-title">Sistem ini digunakan oleh Admin LPH dan Auditor.</div>
-                            <div class="info-desc">Setelah berhasil masuk, Anda akan diarahkan ke dashboard sesuai peran akun.</div>
+                            <div class="info-title">{{ ($loginRole ?? 'admin') === 'admin' ? 'Halaman ini khusus untuk Admin LPH.' : 'Halaman ini khusus untuk Auditor.' }}</div>
+                            <div class="info-desc">{{ ($loginRole ?? 'admin') === 'admin' ? 'Akun auditor tidak dapat digunakan untuk masuk sebagai admin.' : 'Akun auditor baru perlu disetujui Admin LPH sebelum dapat digunakan.' }}</div>
                         </div>
                     </div>
                 </form>
@@ -501,6 +513,10 @@
             toggleBtn.addEventListener('click', function () {
                 const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
                 passwordInput.setAttribute('type', type);
+                const isVisible = type === 'text';
+                toggleBtn.setAttribute('aria-pressed', String(isVisible));
+                toggleBtn.setAttribute('aria-label', isVisible ? 'Sembunyikan password' : 'Tampilkan password');
+                toggleBtn.setAttribute('title', isVisible ? 'Sembunyikan password' : 'Tampilkan password');
             });
         }
     </script>

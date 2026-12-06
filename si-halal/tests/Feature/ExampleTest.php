@@ -7,13 +7,20 @@ use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
-    /**
-     * A basic test example.
-     */
-    public function test_the_application_returns_a_successful_response(): void
+    public function test_login_pages_are_separated_by_role(): void
     {
         $response = $this->get('/');
 
-        $response->assertStatus(200);
+        $response->assertRedirect(route('login.admin'));
+
+        $this->get(route('login.admin'))
+            ->assertOk()
+            ->assertSee('Masuk Admin')
+            ->assertDontSee('Daftar sebagai Auditor');
+
+        $this->get(route('login.auditor'))
+            ->assertOk()
+            ->assertSee('Masuk Auditor')
+            ->assertSee('Daftar sebagai Auditor');
     }
 }

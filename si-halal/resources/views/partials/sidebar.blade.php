@@ -263,7 +263,7 @@
                     </li>
                     <!-- Catatan Perbaikan -->
                     <li class="sidebar-submenu-item {{ $isAuditorCatatanActive ? 'active' : '' }}">
-                        <a href="{{ route('auditor.penugasan', ['status' => 'Perlu Perbaikan']) }}">
+                        <a href="{{ route('auditor.catatan.index') }}">
                             @if ($isAuditorCatatanActive)
                                 <div class="active-indicator"></div>
                             @endif
@@ -273,7 +273,7 @@
                     </li>
                     <!-- Pemeriksaan Ulang -->
                     <li class="sidebar-submenu-item {{ $isAuditorUlangActive ? 'active' : '' }}">
-                        <a href="{{ route('auditor.penugasan', ['status' => 'Perlu Perbaikan']) }}">
+                        <a href="{{ route('auditor.ulang') }}">
                             @if ($isAuditorUlangActive)
                                 <div class="active-indicator"></div>
                             @endif

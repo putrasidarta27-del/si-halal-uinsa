@@ -304,6 +304,50 @@
         padding-top: 6px;
         border-top: 1px dashed #EDF1EA;
     }
+    .finding-actions {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    .finding-action-button {
+        display: inline-flex;
+        align-items: center;
+        padding: 6px 10px;
+        border: 1px solid #D0DDD5;
+        border-radius: 6px;
+        background: #FFFFFF;
+        color: #203B2E;
+        font: inherit;
+        font-size: 11px;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+    }
+    .finding-action-button:hover {
+        background: #F4F7F5;
+    }
+    .finding-action-button.danger {
+        border-color: #FECACA;
+        color: #B91C1C;
+    }
+    .finding-edit-form {
+        display: grid;
+        gap: 10px;
+        width: 100%;
+        margin-top: 10px;
+    }
+    .finding-edit-form input,
+    .finding-edit-form select,
+    .finding-edit-form textarea {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 9px 10px;
+        border: 1px solid #D0DDD5;
+        border-radius: 6px;
+        font: inherit;
+        font-size: 12px;
+    }
 
     /* Acuan Box */
     .acuan-box {
@@ -531,7 +575,7 @@
 
 {{-- Breadcrumbs --}}
 <div class="breadcrumb-row">
-    <a href="{{ route('auditor.penugasan') }}">Penugasan Saya</a>
+    <a href="{{ route('auditor.catatan.index') }}">Daftar Catatan Perbaikan</a>
     <span class="breadcrumb-separator">/</span>
     <a href="{{ route('auditor.pemeriksaan.show', $penugasan->id_penugasan) }}">Pemeriksaan Audit</a>
     <span class="breadcrumb-separator">/</span>
@@ -564,6 +608,19 @@
         </div>
     </div>
 @endif
+@if(session('error'))
+    <div class="alert-banner red">
+        <div class="alert-banner-title">{{ session('error') }}</div>
+    </div>
+@endif
+@if($errors->any())
+    <div class="alert-banner red">
+        <div>
+            <div class="alert-banner-title">Perubahan temuan belum tersimpan</div>
+            <div class="alert-banner-sub">{{ $errors->first() }}</div>
+        </div>
+    </div>
+@endif
 
 @if(session('warning_notif'))
     <div class="alert-banner amber">
@@ -586,7 +643,13 @@
     </div>
     <div class="summary-col">
         <span class="summary-label">Produk</span>
-        <span class="summary-val-main">{{ $firstProduk->nama_produk ?? '-' }}</span>
+        <span class="summary-val-main">
+            @forelse($produkList as $produk)
+                {{ $produk->nama_produk }}@unless($loop->last), @endunless
+            @empty
+                —
+            @endforelse
+        </span>
     </div>
     <div class="summary-col">
         <span class="summary-label">Auditor pencatat</span>
@@ -662,6 +725,36 @@
 
                     <div class="finding-footer">
                         Dicatat {{ \App\Http\Controllers\AuditorCatatanController::formatTanggalPanjang($catatan->tanggal_pencatatan) }} • {{ $user->nama_lengkap ?? $user->name ?? 'Ahmad Fauzi' }}
+                    </div>
+
+                    <div class="finding-actions">
+                        <details>
+                            <summary class="finding-action-button">Edit temuan</summary>
+                            <form class="finding-edit-form" method="POST" action="{{ route('auditor.catatan.update', [$penugasan->id_penugasan, $catatan->id_catatan]) }}">
+                                @csrf
+                                @method('PUT')
+                                @php
+                                    $editCategory = old('kategori_temuan_' . $catatan->id_catatan, $catatan->kategori_temuan);
+                                    $knownCategories = ['Dokumen pendukung', 'Bahan dan komposisi', 'Proses produksi', 'Produk', 'Kemasan', 'Lainnya'];
+                                @endphp
+                                <select name="kategori_temuan_{{ $catatan->id_catatan }}" required>
+                                    @foreach($knownCategories as $kategori)
+                                        <option value="{{ $kategori }}" {{ $editCategory === $kategori ? 'selected' : '' }}>{{ $kategori }}</option>
+                                    @endforeach
+                                    @if(!in_array($editCategory, $knownCategories, true))
+                                        <option value="{{ $editCategory }}" selected>{{ $editCategory }}</option>
+                                    @endif
+                                </select>
+                                <textarea name="detail_ketidaksesuaian_{{ $catatan->id_catatan }}" rows="3" maxlength="5000" required>{{ old('detail_ketidaksesuaian_' . $catatan->id_catatan, $catatan->detail_ketidaksesuaian) }}</textarea>
+                                <textarea name="instruksi_perbaikan_{{ $catatan->id_catatan }}" rows="3" maxlength="5000" required>{{ old('instruksi_perbaikan_' . $catatan->id_catatan, $catatan->instruksi_perbaikan) }}</textarea>
+                                <button type="submit" class="finding-action-button">Simpan perubahan</button>
+                            </form>
+                        </details>
+                        <form method="POST" action="{{ route('auditor.catatan.destroy', [$penugasan->id_penugasan, $catatan->id_catatan]) }}" onsubmit="return confirm('Hapus temuan ini dari daftar aktif? Riwayat dan berkas terkait tetap disimpan.');">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="finding-action-button danger">Hapus temuan</button>
+                        </form>
                     </div>
                 </div>
             @empty

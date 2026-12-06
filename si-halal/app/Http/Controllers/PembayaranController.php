@@ -167,6 +167,62 @@ class PembayaranController extends Controller
     }
 
     /**
+     * Simpan informasi pembayaran yang dicatat secara manual oleh admin.
+     */
+    public function updateDetails(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'nominal_tagihan' => ['required', 'numeric', 'min:0', 'max:9999999999.99'],
+            'nominal_pembayaran' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
+            'metode_pembayaran' => ['required', 'string', 'max:50'],
+            'nama_pengirim' => ['nullable', 'string', 'max:100'],
+            'tanggal_pembayaran' => ['nullable', 'date'],
+            'bukti_transfer' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+        ], [
+            'nominal_tagihan.required' => 'Nominal tagihan wajib diisi.',
+            'nominal_tagihan.numeric' => 'Nominal tagihan harus berupa angka.',
+            'nominal_tagihan.max' => 'Nominal tagihan melebihi batas maksimum.',
+            'nominal_pembayaran.numeric' => 'Nominal pembayaran harus berupa angka.',
+            'metode_pembayaran.required' => 'Metode pembayaran wajib diisi.',
+            'tanggal_pembayaran.date' => 'Tanggal pembayaran tidak valid.',
+            'bukti_transfer.mimes' => 'Bukti transfer harus berupa JPG, PNG, atau PDF.',
+            'bukti_transfer.max' => 'Ukuran bukti transfer maksimal 5 MB.',
+        ]);
+
+        $target = DB::table('pembayaran')
+            ->where('id_pembayaran', $id)
+            ->orWhere('id_pengajuan', $id)
+            ->first();
+
+        if (!$target) {
+            return redirect()->route('admin.pembayaran')->with('error', 'Data pembayaran tidak ditemukan.');
+        }
+
+        $data = [
+            'nominal_tagihan' => $validated['nominal_tagihan'],
+            'nominal_pembayaran' => $validated['nominal_pembayaran'] ?? null,
+            'metode_pembayaran' => trim($validated['metode_pembayaran']),
+            'nama_pengirim' => isset($validated['nama_pengirim']) ? trim($validated['nama_pengirim']) : null,
+            'tanggal_pembayaran' => $validated['tanggal_pembayaran'] ?? null,
+        ];
+
+        if ($request->hasFile('bukti_transfer')) {
+            $file = $request->file('bukti_transfer');
+            $data['path_file_bukti'] = $file->store('pembayaran', 'public');
+            $data['nama_file_bukti'] = $file->getClientOriginalName();
+            $data['ukuran_file_bukti'] = (int) ceil($file->getSize() / 1024);
+            $data['informasi_pembayaran'] = 'Bukti pembayaran tersedia';
+        }
+
+        DB::table('pembayaran')
+            ->where('id_pembayaran', $target->id_pembayaran)
+            ->update($data);
+
+        return redirect()->route('admin.pembayaran.show', $target->id_pembayaran)
+            ->with('payment_details_saved', true);
+    }
+
+    /**
      * 3. Simpan Verifikasi Pembayaran (Validasi server-side dan try-catch error DB)
      */
     public function verify(Request $request, $id)

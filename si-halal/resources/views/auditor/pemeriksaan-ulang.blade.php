@@ -419,6 +419,11 @@
             {{ session('catatan_tambahan_error') }}
         </div>
     @endif
+    @if(session('finding_review_error'))
+        <div style="background-color: #FEF2F2; border: 1px solid #FCA5A5; color: #B91C1C; border-radius: 8px; padding: 12px 18px; margin-bottom: 20px; font-size: 13px; font-weight: 500;">
+            {{ session('finding_review_error') }}
+        </div>
+    @endif
 
     @if(session('warning_notif'))
         <div style="background-color: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; border-radius: 8px; padding: 12px 18px; margin-bottom: 20px; font-size: 13px; font-weight: 500;">
@@ -438,7 +443,13 @@
         </div>
         <div class="info-col">
             <span class="info-label">Produk</span>
-            <span class="info-val">{{ $firstProduk->nama_produk ?? 'Keripik pisang original' }}</span>
+            <span class="info-val">
+                @forelse($produkList as $produk)
+                    {{ $produk->nama_produk }}@unless($loop->last), @endunless
+                @empty
+                    —
+                @endforelse
+            </span>
         </div>
         <div class="info-col">
             <span class="info-label">Auditor pencatat</span>
@@ -457,7 +468,7 @@
             </div>
             <div>
                 <span class="pill-match-tag">
-                    {{ $dokumenSesuaiCount }} dari {{ max(1, $totalDokumenDiterima) }} dokumen sesuai
+                    {{ $dokumenSesuaiCount }} dari {{ $totalDokumenDiterima }} dokumen sesuai
                 </span>
             </div>
         </div>
@@ -475,12 +486,18 @@
                 <tbody>
                     @forelse($catatanSebelumnya as $idx => $cat)
                         @php
-                            $isDocMatching = ($cat->status_tindak_lanjut === 'Revisi Diterima' || $cat->status_tindak_lanjut === 'Sudah Sesuai');
+                            $isDocMatching = $cat->status_tindak_lanjut === 'Sudah Sesuai';
+                            $selectedFindingResult = old(
+                                'hasil_temuan.' . $cat->id_catatan,
+                                $isDocMatching ? 'Sesuai' : ''
+                            );
                         @endphp
                         <tr>
                             <td>
                                 <div style="font-weight: 700; color: #203B2E; margin-bottom: 2px;">
-                                    {{ sprintf('%02d', $idx + 1) }} {{ $cat->kategori_temuan }}
+                                    <a href="#hasil-temuan-{{ $cat->id_catatan }}" style="color: inherit; text-decoration: underline;">
+                                        {{ sprintf('%02d', $idx + 1) }} {{ $cat->kategori_temuan }}
+                                    </a>
                                 </div>
                                 <div style="font-size: 11px; color: #475569; line-height: 1.4;">
                                     {{ $cat->detail_ketidaksesuaian }}
@@ -492,113 +509,54 @@
                                 </div>
                             </td>
                             <td>
-                                @if(isset($cat->dokumen) && $cat->dokumen->isNotEmpty())
+                                @if($cat->dokumen->isNotEmpty())
                                     @foreach($cat->dokumen as $d)
                                         <div style="font-weight: 600; color: #203B2E; margin-bottom: 2px;">
                                             {{ $d->nama_dokumen }} • Revisi {{ sprintf('%02d', $d->revisi_ke) }}
                                         </div>
+                                        <a href="{{ route('auditor.revisi.file', $d->id_dokumen_revisi) }}" target="_blank" rel="noopener" style="color: #103F35; font-size: 11px; text-decoration: underline;">
+                                            Buka dokumen
+                                        </a>
                                     @endforeach
                                     <div style="font-size: 11px; color: #6A7C70; margin-top: 4px;">
-                                        {{ \App\Http\Controllers\AuditorPemeriksaanUlangController::formatTanggalSingkat($cat->dokumen->first()->tanggal_unggah) }} •
-                                        <a href="{{ route('auditor.revisi.show', $penugasan->id_penugasan) }}" style="color: #103F35; text-decoration: underline;">
-                                            Lihat dokumen
-                                        </a>
+                                        {{ \App\Http\Controllers\AuditorPemeriksaanUlangController::formatTanggalSingkat($cat->dokumen->first()->tanggal_unggah) }}
                                     </div>
-                                    @if(!$isDocMatching)
-                                        <div style="font-size: 11px; color: #B45309; margin-top: 2px;">
-                                            Bukti sanitasi belum lengkap
-                                        </div>
-                                    @endif
                                 @else
-                                    <div style="font-weight: 600; color: #203B2E;">
-                                        Daftar bahan • Revisi 01
+                                    <div style="font-size: 11px; color: #6A7C70;">
+                                        Belum ada dokumen revisi untuk temuan ini.
                                     </div>
-                                    <div style="font-size: 11px; color: #6A7C70; margin-top: 2px;">
-                                        {{ \App\Http\Controllers\AuditorPemeriksaanUlangController::formatTanggalSingkat(now()) }} •
-                                        <a href="{{ route('auditor.revisi.show', $penugasan->id_penugasan) }}" style="color: #103F35; text-decoration: underline;">
-                                            Lihat dokumen
-                                        </a>
-                                    </div>
+                                    <a href="{{ route('auditor.revisi.show', [$penugasan->id_penugasan, 'catatan' => $cat->id_catatan]) }}" style="color: #103F35; font-size: 11px; text-decoration: underline;">
+                                        Unggah dokumen untuk temuan ini
+                                    </a>
                                 @endif
                             </td>
                             <td>
+                                <label for="hasil-temuan-{{ $cat->id_catatan }}" style="display: block; font-size: 11px; color: #6A7C70; margin-bottom: 5px;">
+                                    Hasil temuan
+                                </label>
+                                <select
+                                    id="hasil-temuan-{{ $cat->id_catatan }}"
+                                    name="hasil_temuan[{{ $cat->id_catatan }}]"
+                                    form="formPemeriksaanUlang"
+                                    style="width: 100%; padding: 7px 8px; border: 1px solid #D0DDD5; border-radius: 6px; background: #FFFFFF; color: #203B2E;"
+                                >
+                                    <option value="">Pilih hasil</option>
+                                    <option value="Sesuai" {{ $selectedFindingResult === 'Sesuai' ? 'selected' : '' }}>Sesuai</option>
+                                    <option value="Tidak Sesuai" {{ $selectedFindingResult === 'Tidak Sesuai' ? 'selected' : '' }}>Belum Sesuai</option>
+                                </select>
                                 @if($isDocMatching)
-                                    <span class="badge-status-green">Sesuai</span>
-                                    <div style="font-size: 11px; color: #6A7C70; margin-top: 4px;">
-                                        Merek dan sertifikat cocok.
-                                    </div>
+                                    <span class="badge-status-green" style="margin-top: 6px;">Sesuai</span>
+                                @elseif($cat->status_tindak_lanjut === 'Revisi Diterima')
+                                    <div style="font-size: 11px; color: #B45309; margin-top: 5px;">Dokumen menunggu penilaian auditor.</div>
                                 @else
-                                    <span class="badge-status-peach">Belum Sesuai</span>
-                                    <div style="font-size: 11px; color: #6A7C70; margin-top: 4px;">
-                                        Paraf petugas belum tersedia.
-                                    </div>
+                                    <span class="badge-status-peach" style="margin-top: 6px;">Belum dinilai sesuai</span>
                                 @endif
                             </td>
                         </tr>
                     @empty
-                        {{-- Data contoh bawaan frame 19 --}}
                         <tr>
-                            <td>
-                                <div style="font-weight: 700; color: #203B2E; margin-bottom: 2px;">
-                                    01 Bahan dan komposisi
-                                </div>
-                                <div style="font-size: 11px; color: #475569; line-height: 1.4;">
-                                    Merek perisa berbeda dari daftar bahan.
-                                </div>
-                            </td>
-                            <td>
-                                <div style="font-size: 12px; color: #475569; line-height: 1.4;">
-                                    Perbarui daftar bahan dan lampirkan sertifikat halal perisa.
-                                </div>
-                            </td>
-                            <td>
-                                <div style="font-weight: 600; color: #203B2E; margin-bottom: 2px;">
-                                    Daftar bahan • Revisi 01
-                                </div>
-                                <div style="font-weight: 600; color: #203B2E; margin-bottom: 2px;">
-                                    Sertifikat halal perisa • Revisi 01
-                                </div>
-                                <div style="font-size: 11px; color: #6A7C70;">
-                                    23 Nov 2026 • <a href="{{ route('auditor.revisi.show', $penugasan->id_penugasan) }}" style="color: #103F35; text-decoration: underline;">Lihat dokumen</a>
-                                </div>
-                            </td>
-                            <td>
-                                <span class="badge-status-green">Sesuai</span>
-                                <div style="font-size: 11px; color: #6A7C70; margin-top: 4px;">
-                                    Merek dan sertifikat cocok.
-                                </div>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>
-                                <div style="font-weight: 700; color: #203B2E; margin-bottom: 2px;">
-                                    02 Proses produksi
-                                </div>
-                                <div style="font-size: 11px; color: #475569; line-height: 1.4;">
-                                    Catatan pembersihan alat belum tersedia.
-                                </div>
-                            </td>
-                            <td>
-                                <div style="font-size: 12px; color: #475569; line-height: 1.4;">
-                                    Lengkapi catatan dan bukti penerapan sanitasi alat.
-                                </div>
-                            </td>
-                            <td>
-                                <div style="font-weight: 600; color: #203B2E; margin-bottom: 2px;">
-                                    Catatan sanitasi • Revisi 01
-                                </div>
-                                <div style="font-size: 11px; color: #6A7C70;">
-                                    24 Nov 2026 • <a href="{{ route('auditor.revisi.show', $penugasan->id_penugasan) }}" style="color: #103F35; text-decoration: underline;">Lihat dokumen</a>
-                                </div>
-                                <div style="font-size: 11px; color: #92400E; margin-top: 2px;">
-                                    Bukti sanitasi belum lengkap
-                                </div>
-                            </td>
-                            <td>
-                                <span class="badge-status-peach">Belum Sesuai</span>
-                                <div style="font-size: 11px; color: #6A7C70; margin-top: 4px;">
-                                    Paraf petugas belum tersedia.
-                                </div>
+                            <td colspan="4" style="padding: 28px; text-align: center; color: #6A7C70;">
+                                Tidak ada catatan pemeriksaan dari putaran sebelumnya.
                             </td>
                         </tr>
                     @endforelse
@@ -626,7 +584,7 @@
                               id="catatanPemeriksaanInput"
                               class="textarea-custom"
                               rows="3"
-                              placeholder="Daftar bahan dan sertifikat halal perisa sudah sesuai. Catatan sanitasi belum dapat diterima karena belum mencantumkan paraf petugas.">{{ old('catatan_pemeriksaan', $pemeriksaanUlang->catatan_pemeriksaan ?? 'Daftar bahan dan sertifikat halal perisa sudah sesuai. Catatan sanitasi belum dapat diterima karena belum mencantumkan paraf petugas.') }}</textarea>
+                              placeholder="Tuliskan hasil pemeriksaan ulang berdasarkan dokumen dan bahan yang diperiksa.">{{ old('catatan_pemeriksaan', $pemeriksaanUlang->catatan_pemeriksaan ?? '') }}</textarea>
                 </div>
 
                 {{-- Bagian Dinamis jika Belum Sesuai (Frame 19, 19.4) --}}
@@ -638,7 +596,7 @@
                               id="catatanPerbaikanTambahanInput"
                               class="textarea-custom"
                               rows="3"
-                              placeholder="Lengkapi paraf petugas pada catatan sanitasi tanggal 22–24 November 2026, lalu unggah kembali dokumen beserta bukti pembersihan alat.">{{ old('catatan_perbaikan_tambahan', 'Lengkapi paraf petugas pada catatan sanitasi tanggal 22–24 November 2026, lalu unggah kembali dokumen beserta bukti pembersihan alat.') }}</textarea>
+                              placeholder="Jelaskan dokumen atau tindakan yang perlu diperbaiki.">{{ old('catatan_perbaikan_tambahan') }}</textarea>
                 </div>
 
                 {{-- Bagian Dinamis jika Sesuai (Frame 19.1, 19.2) --}}
@@ -765,7 +723,11 @@
                     {{ $penugasan->nomor_pengajuan }} • {{ $penugasan->nama_usaha }}
                 </div>
                 <div style="font-size: 12px; color: #6A7C70; margin-bottom: 10px;">
-                    {{ $firstProduk->nama_produk ?? 'Keripik pisang original' }}
+                    @forelse($produkList as $produk)
+                        {{ $produk->nama_produk }}@unless($loop->last), @endunless
+                    @empty
+                        —
+                    @endforelse
                 </div>
                 <div>
                     <span id="modalPillHasil" class="badge-status-peach">

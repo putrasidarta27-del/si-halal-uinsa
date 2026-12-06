@@ -467,14 +467,16 @@
         <!-- Success Banner (Frame 05.5) -->
         @if ($isSuccess)
             <div style="background-color: #EDF5EE; border: 1px solid #A7F3D0; color: #065F46; padding: 14px 20px; border-radius: 8px; margin-bottom: 20px; font-size: 12px; display: flex; flex-direction: column; gap: 4px;">
-                <div style="font-weight: 700; font-size: 13px; color: #103F35;">Dokumen berhasil disimpan</div>
+                <div style="font-weight: 700; font-size: 13px; color: #103F35;">{{ session('success') ? 'Pengelolaan dokumen berhasil' : 'Dokumen berhasil disimpan' }}</div>
                 <div style="color: #2D6A4F; font-size: 12px;">
-                    @if (session('action_status') === 'updated')
+                    @if (session('success'))
+                        {{ session('success') }}
+                    @elseif (session('action_status') === 'updated')
                         {{ $dokumen->nama_file ?? 'Berkas' }} telah diperbarui untuk {{ $pengajuan->nomor_pengajuan }}.
                     @elseif (isset($dokumen->nama_file))
                         {{ $dokumen->nama_file }} telah ditambahkan ke {{ $pengajuan->nomor_pengajuan }}.
                     @else
-                        {{ session('success') ?? 'Berkas persyaratan berhasil disimpan untuk ' . $pengajuan->nomor_pengajuan . '.' }}
+                        Berkas persyaratan berhasil disimpan untuk {{ $pengajuan->nomor_pengajuan }}.
                     @endif
                 </div>
             </div>
@@ -483,6 +485,16 @@
         @if (session('error'))
             <div style="background-color: #FEF2F2; border: 1px solid #F87171; color: #991B1B; padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; font-size: 12px;">
                 {{ session('error') }}
+            </div>
+        @endif
+        @if ($errors->any())
+            <div style="background-color: #FEF2F2; border: 1px solid #F87171; color: #991B1B; padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; font-size: 12px;">
+                {{ $errors->first() }}
+            </div>
+        @endif
+        @if (session('warning'))
+            <div style="background-color: #FFFBEB; border: 1px solid #FCD34D; color: #92400E; padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; font-size: 12px;">
+                {{ session('warning') }}
             </div>
         @endif
 
@@ -531,15 +543,27 @@
                     <h3 style="font-size: 15px; font-weight: 600; color: #203B2E;">Dokumen Persyaratan</h3>
                     <p style="font-size: 11px; color: #6A7C70; margin-top: 2px;">Berkas administrasi pengajuan, bukan revisi hasil perbaikan.</p>
                 </div>
-                <div>
+                <div style="display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; justify-content: flex-end;">
+                    <details>
+                        <summary style="cursor: pointer; list-style: none; background-color: #EDF5EE; color: #103F35; padding: 9px 14px; border-radius: 6px; font-size: 12px; font-weight: 600;">
+                            Tambah Nama Dokumen
+                        </summary>
+                        <form method="POST" action="{{ route('admin.dokumen.add', $pengajuan->id_pengajuan) }}" style="display: flex; gap: 8px; margin-top: 8px; padding: 12px; background: #FFFFFF; border: 1px solid #DCE7DE; border-radius: 6px;">
+                            @csrf
+                            <input type="text" name="nama_dokumen" maxlength="150" required placeholder="Nama dokumen" aria-label="Nama dokumen baru" style="min-width: 180px; padding: 8px 10px; border: 1px solid #C9D5CB; border-radius: 5px; font-size: 12px;">
+                            <button type="submit" class="btn-action-primary" style="background-color: #103F35; color: #FFFFFF; padding: 8px 12px; border: 0; border-radius: 5px; font-size: 12px; font-weight: 600; cursor: pointer;">
+                                Tambah
+                            </button>
+                        </form>
+                    </details>
                     <a href="{{ $uploadTargetUrl }}" class="btn-action-primary" style="background-color: #103F35; color: #FFFFFF; padding: 9px 18px; border-radius: 6px; font-size: 12px; font-weight: 600; text-decoration: none; display: inline-block;">
                         Unggah Dokumen
                     </a>
                 </div>
             </div>
 
-            <!-- Empty State jika seluruh dokumen belum tersedia (Frame 05.6) -->
-            @if ($countTersedia === 0 && $countPerluDiperbarui === 0)
+            <!-- Empty State jika belum ada jenis dokumen -->
+            @if ($dokumenList->isEmpty())
                 <div class="table-container">
                     <table class="clean-table">
                         <thead>
@@ -548,7 +572,7 @@
                                 <th style="width: 150px;">Tanggal Unggah</th>
                                 <th style="width: 140px;">Ukuran Berkas</th>
                                 <th style="width: 170px;">Status Dokumen</th>
-                                <th style="padding-right: 24px; width: 140px;">Aksi</th>
+                                <th style="padding-right: 24px; width: 250px;">Aksi</th>
                             </tr>
                         </thead>
                     </table>
@@ -559,10 +583,10 @@
                         <img src="{{ asset('images/icon-folder.svg') }}" alt="Folder" width="48" height="48" style="opacity: 0.35;">
                     </div>
                     <div style="font-size: 16px; font-weight: 600; color: #203B2E; margin-bottom: 4px;">
-                        Belum ada dokumen yang diunggah
+                        Belum ada jenis dokumen
                     </div>
                     <div style="font-size: 12px; color: #6A7C70; margin-bottom: 20px;">
-                        Tambahkan dokumen persyaratan untuk melengkapi pengajuan ini.
+                        Tambahkan nama dokumen persyaratan untuk pengajuan ini.
                     </div>
                     <a href="{{ $uploadTargetUrl }}" class="btn-action-primary" style="background-color: #103F35; color: #FFFFFF; padding: 10px 22px; border-radius: 6px; font-size: 12px; font-weight: 600; text-decoration: none; display: inline-block;">
                         Unggah Dokumen
@@ -583,7 +607,7 @@
                                 <th style="width: 150px;">Tanggal Unggah</th>
                                 <th style="width: 140px;">Ukuran Berkas</th>
                                 <th style="width: 170px;">Status Dokumen</th>
-                                <th style="padding-right: 24px; width: 200px;">Aksi</th>
+                                <th style="padding-right: 24px; width: 250px;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -628,7 +652,7 @@
                                         </span>
                                     </td>
                                     <td style="padding-right: 24px;">
-                                        <div style="display: flex; align-items: center; gap: 8px;">
+                                        <div style="display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px;">
                                             @if ($doc->status_dokumen === 'Belum Tersedia')
                                                 <a href="{{ route('admin.dokumen.upload.form', [$pengajuan->id_pengajuan, $doc->id_dokumen]) }}" class="btn-table-action">
                                                     Unggah Dokumen
@@ -645,6 +669,26 @@
                                                     Lihat Dokumen
                                                 </a>
                                             @endif
+                                            <details>
+                                                <summary class="btn-table-action" style="cursor: pointer; list-style: none;">
+                                                    Ubah Nama
+                                                </summary>
+                                                <form method="POST" action="{{ route('admin.dokumen.rename', [$pengajuan->id_pengajuan, $doc->id_dokumen]) }}" style="display: flex; gap: 6px; margin-top: 6px; padding: 8px; background: #FFFFFF; border: 1px solid #DCE7DE; border-radius: 6px;">
+                                                    @csrf
+                                                    @method('PUT')
+                                                    <input type="text" name="nama_dokumen" value="{{ $doc->nama_dokumen }}" maxlength="150" required aria-label="Nama dokumen" style="min-width: 150px; padding: 7px 8px; border: 1px solid #C9D5CB; border-radius: 5px; font-size: 11px;">
+                                                    <button type="submit" class="btn-table-action" style="cursor: pointer;">
+                                                        Simpan
+                                                    </button>
+                                                </form>
+                                            </details>
+                                            <form method="POST" action="{{ route('admin.dokumen.delete', [$pengajuan->id_pengajuan, $doc->id_dokumen]) }}" onsubmit="return confirm('Hapus dokumen ini dari pengajuan?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn-table-action" style="cursor: pointer; color: #B42318;">
+                                                    Hapus
+                                                </button>
+                                            </form>
                                         </div>
                                     </td>
                                 </tr>

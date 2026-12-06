@@ -919,6 +919,12 @@
             background-color: #175246;
         }
 
+        .btn-action-primary:active,
+        .btn-action-primary:focus-visible {
+            background-color: #0B3028 !important;
+            color: #FFFFFF !important;
+        }
+
         .btn-action-secondary {
             background-color: #F5F8F4;
             color: #2B6948;
@@ -933,6 +939,12 @@
 
         .btn-action-secondary:hover {
             background-color: #EBF2EC;
+        }
+
+        .btn-action-secondary:active,
+        .btn-action-secondary:focus-visible {
+            background-color: #DCE9DF !important;
+            color: #203B2E !important;
         }
 
         /* Footer */

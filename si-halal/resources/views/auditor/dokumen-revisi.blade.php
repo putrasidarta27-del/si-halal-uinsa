@@ -663,7 +663,13 @@
         </div>
         <div class="info-col">
             <span class="info-label">Produk</span>
-            <span class="info-val">{{ $firstProduk->nama_produk ?? 'Keripik pisang original' }}</span>
+            <span class="info-val">
+                @forelse($produkList as $produk)
+                    {{ $produk->nama_produk }}@unless($loop->last), @endunless
+                @empty
+                    —
+                @endforelse
+            </span>
         </div>
         <div class="info-col">
             <span class="info-label">Auditor pencatat</span>
@@ -736,48 +742,104 @@
             <div class="panel-box">
                 <div class="panel-box-header">
                     <h3 class="panel-box-title">Daftar Dokumen Revisi</h3>
-                    <span class="pill-rev-tag">Revisi 01</span>
+                    <span class="pill-rev-tag">
+                        {{ $totalDokumenRevisi }} berkas • {{ $catatanList->count() }} temuan
+                    </span>
                 </div>
                 <div style="font-size: 11px; color: #6A7C70; margin-bottom: 16px;">
-                    Versi revisi ditampilkan terpisah dari dokumen awal.
+                    Setiap temuan ditampilkan terpisah agar berkasnya dapat ditinjau satu per satu.
                 </div>
 
-                @if($dokumenRevisiList->isEmpty())
+                @if($catatanList->isEmpty() && $dokumenRevisiList->isEmpty())
                     <div style="text-align: center; padding: 36px 16px; color: #6A7C70; font-size: 12px;">
-                        Belum ada dokumen revisi yang diunggah. Klik tombol <strong>Unggah Dokumen Revisi</strong> di atas untuk menambahkan.
+                        Belum ada temuan atau dokumen revisi untuk pengajuan ini.
                     </div>
                 @else
                     <div style="overflow-x: auto;">
                         <table class="table-revisi">
                             <thead>
                                 <tr>
-                                    <th>Nama dokumen / Keterangan</th>
+                                    <th>Temuan / Dokumen Revisi</th>
                                     <th>Diperbarui</th>
-                                    <th>Status dokumen</th>
+                                    <th>Status</th>
                                     <th style="text-align: right;">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach($dokumenRevisiList as $doc)
+                                @foreach($catatanList as $index => $catatan)
                                     @php
-                                        $isActive = ($activeDoc && $activeDoc->id_dokumen_revisi == $doc->id_dokumen_revisi);
+                                        $relatedCatatanIds = array_map('intval', $catatan->related_catatan_ids ?? [$catatan->id_catatan]);
+                                        $catatanDokumen = $dokumenRevisiList->filter(function ($doc) use ($relatedCatatanIds) {
+                                            return in_array((int) $doc->id_catatan, $relatedCatatanIds, true);
+                                        });
                                     @endphp
-                                    <tr style="{{ $isActive ? 'background-color: #FAFCFA;' : '' }}">
+                                    <tr>
                                         <td>
                                             <div style="font-weight: 600; color: #203B2E; margin-bottom: 2px;">
-                                                {{ $doc->nama_dokumen }} • Revisi {{ sprintf('%02d', $doc->revisi_ke) }}
+                                                {{ sprintf('%02d', $index + 1) }} {{ $catatan->kategori_temuan }}
                                             </div>
                                             <div style="font-size: 11px; color: #6A7C70;">
-                                                {{ $doc->keterangan_revisi }}
-                                                @if(!empty($doc->kategori_temuan))
-                                                    • {{ $doc->kategori_temuan }}
-                                                @endif
+                                                {{ $catatan->detail_ketidaksesuaian }}
                                             </div>
+                                            @forelse($catatanDokumen as $doc)
+                                                <div style="font-size: 11px; color: #203B2E; margin-top: 6px;">
+                                                    {{ $doc->nama_dokumen }} • Revisi {{ sprintf('%02d', $doc->revisi_ke) }}
+                                                </div>
+                                                <div style="font-size: 11px; color: #6A7C70;">
+                                                    {{ $doc->keterangan_revisi }}
+                                                </div>
+                                            @empty
+                                                <div style="font-size: 11px; color: #9A6B16; margin-top: 6px;">
+                                                    Belum ada dokumen revisi untuk temuan ini.
+                                                </div>
+                                            @endforelse
                                         </td>
                                         <td style="color: #6A7C70; white-space: nowrap;">
-                                            {{ \App\Http\Controllers\AuditorDokumenRevisiController::formatTanggalSingkat($doc->tanggal_unggah) }}
+                                            @forelse($catatanDokumen as $doc)
+                                                <div>{{ \App\Http\Controllers\AuditorDokumenRevisiController::formatTanggalSingkat($doc->tanggal_unggah) }}</div>
+                                            @empty
+                                                —
+                                            @endforelse
                                         </td>
                                         <td style="white-space: nowrap;">
+                                            @forelse($catatanDokumen as $doc)
+                                                @if($doc->status_dokumen_revisi === 'Sudah Diperiksa')
+                                                    <div><span class="badge-doc-status badge-doc-sesuai">Sudah Diperiksa</span></div>
+                                                @elseif($doc->status_dokumen_revisi === 'Perlu Perbaikan Kembali')
+                                                    <div><span class="badge-doc-status badge-doc-perbaikan">Perlu Perbaikan Kembali</span></div>
+                                                @else
+                                                    <div><span class="badge-doc-status badge-doc-menunggu">Menunggu Pemeriksaan</span></div>
+                                                @endif
+                                            @empty
+                                                <span class="badge-doc-status badge-doc-menunggu">Menunggu unggahan</span>
+                                            @endforelse
+                                        </td>
+                                        <td style="text-align: right; white-space: nowrap;">
+                                            @forelse($catatanDokumen as $doc)
+                                                <div style="margin-bottom: 4px;">
+                                                    <a href="{{ route('auditor.revisi.show', [$penugasan->id_penugasan, 'doc' => $doc->id_dokumen_revisi]) }}" class="btn-preview-doc {{ $activeDoc && $activeDoc->id_dokumen_revisi == $doc->id_dokumen_revisi ? 'active' : 'inactive' }}">
+                                                        Tinjau
+                                                    </a>
+                                                </div>
+                                            @empty
+                                                <a href="{{ route('auditor.revisi.show', [$penugasan->id_penugasan, 'catatan' => $catatan->id_catatan]) }}" class="btn-preview-doc inactive">
+                                                    Unggah revisi
+                                                </a>
+                                            @endforelse
+                                        </td>
+                                    </tr>
+                                @endforeach
+
+                                @foreach($dokumenTanpaCatatanAktif as $doc)
+                                    <tr>
+                                        <td>
+                                            <div style="font-weight: 600; color: #203B2E;">{{ $doc->nama_dokumen }} • Revisi {{ sprintf('%02d', $doc->revisi_ke) }}</div>
+                                            <div style="font-size: 11px; color: #6A7C70;">
+                                                {{ $doc->kategori_temuan ? 'Temuan yang diarsipkan: ' . $doc->kategori_temuan : 'Tidak terkait dengan temuan aktif' }}
+                                            </div>
+                                        </td>
+                                        <td>{{ \App\Http\Controllers\AuditorDokumenRevisiController::formatTanggalSingkat($doc->tanggal_unggah) }}</td>
+                                        <td>
                                             @if($doc->status_dokumen_revisi === 'Sudah Diperiksa')
                                                 <span class="badge-doc-status badge-doc-sesuai">Sudah Diperiksa</span>
                                             @elseif($doc->status_dokumen_revisi === 'Perlu Perbaikan Kembali')
@@ -786,12 +848,8 @@
                                                 <span class="badge-doc-status badge-doc-menunggu">Menunggu Pemeriksaan</span>
                                             @endif
                                         </td>
-                                        <td style="text-align: right; white-space: nowrap;">
-                                            <button type="button"
-                                                    class="btn-preview-doc {{ $isActive ? 'active' : 'inactive' }}"
-                                                    onclick="openModalPratinjau('{{ addslashes($doc->nama_file ?? $doc->nama_dokumen) }}', '{{ $doc->ukuran_file ?? 245 }} KB', '{{ addslashes($doc->nama_dokumen) }}', '{{ \App\Http\Controllers\AuditorDokumenRevisiController::formatTanggalIndonesia($doc->tanggal_unggah) }}', '{{ addslashes($user->nama) }}')">
-                                                Pratinjau Dokumen
-                                            </button>
+                                        <td style="text-align: right;">
+                                            <a href="{{ route('auditor.revisi.show', [$penugasan->id_penugasan, 'doc' => $doc->id_dokumen_revisi]) }}" class="btn-preview-doc inactive">Tinjau</a>
                                         </td>
                                     </tr>
                                 @endforeach
@@ -802,138 +860,80 @@
             </div>
         </div>
 
-        {{-- KOLOM KANAN: Detail Dokumen & Pratinjau Lembar Dokumen (Frame 18) --}}
+        {{-- KOLOM KANAN: Pratinjau berkas asli dan arsip dokumen awal --}}
         <div>
             <div class="panel-box">
                 <div class="panel-box-header">
-                    <h3 class="panel-box-title">Detail Dokumen</h3>
-                    <span class="pill-rev-tag">Versi revisi</span>
+                    <h3 class="panel-box-title">Pratinjau Dokumen Revisi</h3>
+                    @if($activeDoc)
+                        <span class="pill-rev-tag">Revisi {{ sprintf('%02d', $activeDoc->revisi_ke) }}</span>
+                    @endif
                 </div>
 
-                {{-- Metadata Dokumen --}}
-                <div class="doc-meta-grid">
-                    <div>
-                        <div style="font-size: 11px; color: #6A7C70; margin-bottom: 2px;">Nama berkas</div>
-                        <div style="font-size: 13px; font-weight: 700; color: #203B2E; word-break: break-all;">
-                            {{ $activeDoc->nama_file ?? 'daftar_bahan_revisi_01.pdf' }}
+                @if($activeDoc)
+                    @php
+                        $activeDocExtension = strtolower(pathinfo($activeDoc->nama_file ?? $activeDoc->path_file ?? '', PATHINFO_EXTENSION));
+                        $activeDocUrl = route('auditor.revisi.file', $activeDoc->id_dokumen_revisi);
+                    @endphp
+                    <div class="doc-meta-grid" style="margin-bottom: 14px;">
+                        <div>
+                            <div style="font-size: 11px; color: #6A7C70; margin-bottom: 2px;">Nama berkas</div>
+                            <div style="font-size: 13px; font-weight: 700; color: #203B2E; word-break: break-all;">
+                                {{ $activeDoc->nama_file ?: $activeDoc->nama_dokumen }}
+                            </div>
                         </div>
-                    </div>
-                    <div>
-                        <div style="font-size: 11px; color: #6A7C70; margin-bottom: 2px;">Diunggah oleh</div>
-                        <div style="font-size: 13px; font-weight: 600; color: #203B2E;">
-                            {{ $user->nama }}
+                        <div>
+                            <div style="font-size: 11px; color: #6A7C70; margin-bottom: 2px;">Diunggah oleh</div>
+                            <div style="font-size: 13px; font-weight: 600; color: #203B2E;">
+                                {{ $activeDoc->nama_uploader ?: '—' }}
+                            </div>
                         </div>
-                    </div>
-                    <div style="grid-column: 1 / -1;">
-                        <div style="font-size: 11px; color: #6A7C70; margin-bottom: 2px;">Tanggal unggah</div>
-                        <div style="font-size: 12px; color: #203B2E;">
-                            {{ $activeDoc ? \App\Http\Controllers\AuditorDokumenRevisiController::formatTanggalLengkap($activeDoc->tanggal_unggah) : '23 November 2026 • 09.15 WIB' }}
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Tabs Versi Dokumen --}}
-                <div class="doc-tabs-bar">
-                    <button type="button" class="doc-tab-btn active" id="tabRevisiBtn" onclick="switchPreviewTab('revisi')">
-                        Revisi {{ sprintf('%02d', $activeDoc->revisi_ke ?? 1) }} • aktif
-                    </button>
-                    <button type="button" class="doc-tab-btn inactive" id="tabAwalBtn" onclick="switchPreviewTab('awal')">
-                        Dokumen awal • arsip
-                    </button>
-                </div>
-
-                {{-- Pratinjau Dokumen (Simulated PDF Card) --}}
-                <div class="paper-preview-card" id="paperPreviewRevisi">
-                    <div class="paper-header">
-                        <div class="paper-company">{{ $penugasan->nama_usaha }}</div>
-                        <div class="paper-title">DAFTAR BAHAN PRODUK</div>
-                        <div class="paper-sub">{{ $firstProduk->nama_produk ?? 'Keripik pisang original' }} • {{ $penugasan->nomor_pengajuan }}</div>
-                        <div class="paper-date-badge">
-                            Revisi {{ sprintf('%02d', $activeDoc->revisi_ke ?? 1) }} • Diterima LPH pada {{ $activeDoc ? \App\Http\Controllers\AuditorDokumenRevisiController::formatTanggalIndonesia($activeDoc->tanggal_unggah) : '23 November 2026' }}
+                        <div>
+                            <div style="font-size: 11px; color: #6A7C70; margin-bottom: 2px;">Tanggal unggah</div>
+                            <div style="font-size: 12px; color: #203B2E;">
+                                {{ \App\Http\Controllers\AuditorDokumenRevisiController::formatTanggalLengkap($activeDoc->tanggal_unggah) }}
+                            </div>
                         </div>
                     </div>
 
-                    <table class="paper-table">
-                        <thead>
-                            <tr>
-                                <th>Nama bahan</th>
-                                <th>Merek / pemasok</th>
-                                <th>Keterangan</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td>Pisang kepok</td>
-                                <td>Tani Makmur</td>
-                                <td>Bahan utama</td>
-                            </tr>
-                            <tr>
-                                <td>Minyak goreng</td>
-                                <td>Nusantara</td>
-                                <td>Tercantum</td>
-                            </tr>
-                            <tr class="highlighted">
-                                <td>Perisa pisang</td>
-                                <td>Rasa Alami</td>
-                                <td style="color: #B45309; font-weight: 600;">Diperbarui</td>
-                            </tr>
-                        </tbody>
-                    </table>
-
-                    <div class="paper-footer">
-                        <span>PDF • Pratinjau dokumen</span>
-                        <span>Halaman 1 dari 1</span>
+                    @if($activeDocExtension === 'pdf')
+                        <iframe
+                            src="{{ $activeDocUrl }}"
+                            title="Pratinjau {{ $activeDoc->nama_dokumen }}"
+                            style="display: block; width: 100%; height: 620px; border: 1px solid #E3EAE5; border-radius: 6px;"
+                        ></iframe>
+                    @elseif(in_array($activeDocExtension, ['jpg', 'jpeg', 'png']))
+                        <img src="{{ $activeDocUrl }}" alt="{{ $activeDoc->nama_dokumen }}" style="display: block; max-width: 100%; max-height: 620px; margin: 0 auto;">
+                    @else
+                        <a href="{{ $activeDocUrl }}" target="_blank" rel="noopener" class="btn-table-action">Buka berkas</a>
+                    @endif
+                @else
+                    <div style="padding: 36px 16px; color: #6A7C70; text-align: center; font-size: 12px;">
+                        Belum ada berkas revisi untuk ditampilkan.
                     </div>
-                </div>
+                @endif
+            </div>
 
-                {{-- Pratinjau Dokumen Awal (Simulated Arsip) --}}
-                <div class="paper-preview-card" id="paperPreviewAwal" style="display: none; background: #FFFDF8;">
-                    <div class="paper-header">
-                        <div class="paper-company">{{ $penugasan->nama_usaha }}</div>
-                        <div class="paper-title">DAFTAR BAHAN PRODUK (DOKUMEN AWAL)</div>
-                        <div class="paper-sub">{{ $firstProduk->nama_produk ?? 'Keripik pisang original' }} • {{ $penugasan->nomor_pengajuan }}</div>
-                        <div class="paper-date-badge" style="color: #6A7C70;">
-                            Dokumen awal • Tersimpan sebagai arsip pengajuan
+            <div class="panel-box" style="margin-top: 16px;">
+                <div class="panel-box-header">
+                    <h3 class="panel-box-title">Dokumen Awal Pengajuan</h3>
+                    <span class="pill-rev-tag">Arsip</span>
+                </div>
+                @forelse($dokumenAwalList as $docAwal)
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #EDF1EA;">
+                        <div>
+                            <div style="font-size: 12px; font-weight: 600; color: #203B2E;">{{ $docAwal->nama_dokumen }}</div>
+                            <div style="font-size: 11px; color: #6A7C70;">{{ $docAwal->nama_file ?: 'Belum ada berkas' }}</div>
                         </div>
+                        @if(!empty($docAwal->path_file))
+                            <a href="{{ route('auditor.dokumen.file', $docAwal->id_dokumen) }}" class="btn-table-action" target="_blank" rel="noopener">Buka</a>
+                        @else
+                            <span style="font-size: 11px; color: #9CA3AF;">Tidak tersedia</span>
+                        @endif
                     </div>
-
-                    <table class="paper-table">
-                        <thead>
-                            <tr>
-                                <th>Nama bahan</th>
-                                <th>Merek / pemasok</th>
-                                <th>Keterangan</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td>Pisang kepok</td>
-                                <td>Tani Makmur</td>
-                                <td>Bahan utama</td>
-                            </tr>
-                            <tr>
-                                <td>Minyak goreng</td>
-                                <td>Nusantara</td>
-                                <td>Tercantum</td>
-                            </tr>
-                            <tr>
-                                <td>Perisa pisang</td>
-                                <td>Cap Bintang</td>
-                                <td style="color: #DC2626;">Perlu perbaikan</td>
-                            </tr>
-                        </tbody>
-                    </table>
-
-                    <div class="paper-footer">
-                        <span>PDF • Dokumen awal arsip</span>
-                        <span>Halaman 1 dari 1</span>
-                    </div>
-                </div>
-
-                {{-- Note Bawah --}}
-                <div style="font-size: 11px; color: #6A7C70; line-height: 1.5; margin-top: 14px;">
-                    Dokumen revisi menggantikan versi sebelumnya untuk pemeriksaan ulang. Dokumen awal tetap tersimpan.
-                </div>
+                @empty
+                    <div style="padding: 18px 0; color: #6A7C70; font-size: 12px;">Belum ada dokumen awal pada pengajuan ini.</div>
+                @endforelse
             </div>
         </div>
 
@@ -942,7 +942,7 @@
     {{-- ========================================================================= --}}
     {{-- MODAL UNGGAH DOKUMEN REVISI (Frame 18.1, 18.4, 18.5) --}}
     {{-- ========================================================================= --}}
-    <div id="modalUnggah" class="modal-overlay-custom {{ (session('validation_error') || session('upload_failed') || $errors->any()) ? 'active' : '' }}">
+    <div id="modalUnggah" class="modal-overlay-custom {{ (session('validation_error') || session('upload_failed') || $errors->any() || $selectedCatatanId) ? 'active' : '' }}">
         <div class="modal-dialog-white">
             <div class="modal-tag-amber">DOKUMEN REVISI</div>
             <h2 class="modal-h2-title">Unggah Dokumen Revisi</h2>
@@ -976,12 +976,12 @@
 
                 {{-- Pilih Catatan Terkait --}}
                 <div class="form-group-modal">
-                    <label class="form-label-modal">Pilih catatan terkait (opsional)</label>
-                    <select name="id_catatan" class="form-select-modal">
-                        <option value="">-- Seluruh Catatan Perbaikan --</option>
+                    <label class="form-label-modal">Pilih temuan yang diperbaiki *</label>
+                    <select name="id_catatan" class="form-select-modal" required>
+                        <option value="">-- Pilih temuan --</option>
                         @foreach($catatanList as $cat)
-                            <option value="{{ $cat->id_catatan }}" {{ old('id_catatan') == $cat->id_catatan ? 'selected' : '' }}>
-                                {{ $cat->kategori_temuan }} - {{ \Illuminate\Support\Str::limit($cat->instruksi_perbaikan, 45) }}
+                            <option value="{{ $cat->id_catatan }}" {{ old('id_catatan', $selectedCatatanId) == $cat->id_catatan ? 'selected' : '' }}>
+                                {{ sprintf('%02d', $loop->iteration) }} {{ $cat->kategori_temuan }} - {{ \Illuminate\Support\Str::limit($cat->detail_ketidaksesuaian, 55) }}
                             </option>
                         @endforeach
                     </select>
@@ -1057,71 +1057,6 @@
     </div>
 
     {{-- ========================================================================= --}}
-    {{-- MODAL PRATINJAU DOKUMEN REVISI (Frame 18.2) --}}
-    {{-- ========================================================================= --}}
-    <div id="modalPratinjau" class="modal-overlay-custom">
-        <div class="modal-dialog-white" style="max-width: 640px;">
-            <div style="margin-bottom: 16px;">
-                <h2 class="modal-h2-title" style="font-size: 19px; margin-bottom: 4px;">Pratinjau Dokumen Revisi</h2>
-                <div style="font-size: 12px; color: #6A7C70;" id="modalPreviewSubtitle">
-                    daftar_bahan_revisi_01.pdf • PDF • 245 KB
-                </div>
-            </div>
-
-            {{-- Dokumen Lembar Pratinjau --}}
-            <div class="paper-preview-card" style="margin-bottom: 16px;">
-                <div class="paper-header">
-                    <div class="paper-company">{{ $penugasan->nama_usaha }}</div>
-                    <div class="paper-title" id="modalPreviewDocTitle">DAFTAR BAHAN PRODUK</div>
-                    <div class="paper-sub">{{ $firstProduk->nama_produk ?? 'Keripik pisang original' }} • {{ $penugasan->nomor_pengajuan }}</div>
-                    <div class="paper-date-badge" id="modalPreviewDateBadge">
-                        Revisi 01 • Diterima LPH pada 23 November 2026
-                    </div>
-                </div>
-
-                <table class="paper-table">
-                    <thead>
-                        <tr>
-                            <th>Nama bahan</th>
-                            <th>Merek / pemasok</th>
-                            <th>Keterangan</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td>Pisang kepok</td>
-                            <td>Tani Makmur</td>
-                            <td>Bahan utama</td>
-                        </tr>
-                        <tr>
-                            <td>Minyak goreng</td>
-                            <td>Nusantara</td>
-                            <td>Tercantum</td>
-                        </tr>
-                        <tr class="highlighted">
-                            <td>Perisa pisang</td>
-                            <td>Rasa Alami</td>
-                            <td style="color: #B45309; font-weight: 600;">Diperbarui</td>
-                        </tr>
-                    </tbody>
-                </table>
-
-                <div style="font-size: 11px; color: #6A7C70; line-height: 1.5; margin-top: 10px;">
-                    <div>Diunggah oleh <span id="modalPreviewUploader">{{ $user->nama }}</span> • Auditor LPH UINSA</div>
-                    <div style="margin-top: 2px;">Dokumen ini merupakan revisi dari dokumen awal dan menjadi acuan pemeriksaan ulang. Dokumen awal tetap tersimpan dalam riwayat.</div>
-                </div>
-            </div>
-
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 18px;">
-                <span style="font-size: 11px; color: #6A7C70;">Halaman 1 dari 1 • Hanya-baca</span>
-                <button type="button" class="btn-modal-cancel" onclick="closeModalPratinjau()">
-                    Tutup Pratinjau
-                </button>
-            </div>
-        </div>
-    </div>
-
-    {{-- ========================================================================= --}}
     {{-- MODAL BERHASIL DIUNGGAH (Frame 18.3) --}}
     {{-- ========================================================================= --}}
     @if(session('upload_success'))
@@ -1167,26 +1102,6 @@
 
 @section('extra-js')
 <script>
-    // Tab Pratinjau Kanan (Revisi vs Arsip)
-    function switchPreviewTab(type) {
-        var tabRevisiBtn = document.getElementById('tabRevisiBtn');
-        var tabAwalBtn = document.getElementById('tabAwalBtn');
-        var paperRevisi = document.getElementById('paperPreviewRevisi');
-        var paperAwal = document.getElementById('paperPreviewAwal');
-
-        if (type === 'revisi') {
-            tabRevisiBtn.className = 'doc-tab-btn active';
-            tabAwalBtn.className = 'doc-tab-btn inactive';
-            paperRevisi.style.display = 'block';
-            paperAwal.style.display = 'none';
-        } else {
-            tabRevisiBtn.className = 'doc-tab-btn inactive';
-            tabAwalBtn.className = 'doc-tab-btn active';
-            paperRevisi.style.display = 'none';
-            paperAwal.style.display = 'block';
-        }
-    }
-
     // Modal Unggah Dokumen Revisi
     function openModalUnggah() {
         document.getElementById('modalUnggah').classList.add('active');
@@ -1257,19 +1172,6 @@
         submitBtn.disabled = false;
     }
 
-    // Modal Pratinjau Dokumen Revisi (Frame 18.2)
-    function openModalPratinjau(fileName, fileSize, docTitle, docDate, uploader) {
-        document.getElementById('modalPreviewSubtitle').textContent = fileName + ' • PDF • ' + fileSize;
-        document.getElementById('modalPreviewDocTitle').textContent = (docTitle || 'DAFTAR BAHAN PRODUK').toUpperCase();
-        document.getElementById('modalPreviewDateBadge').textContent = 'Revisi 01 • Diterima LPH pada ' + docDate;
-        document.getElementById('modalPreviewUploader').textContent = uploader;
-        document.getElementById('modalPratinjau').classList.add('active');
-    }
-
-    function closeModalPratinjau() {
-        document.getElementById('modalPratinjau').classList.remove('active');
-    }
-
     // Modal Berhasil Diunggah (Frame 18.3)
     function closeModalBerhasil() {
         var modal = document.getElementById('modalBerhasil');
@@ -1281,14 +1183,10 @@
     // Menutup modal jika klik di latar belakang
     window.addEventListener('click', function(e) {
         var modalUnggah = document.getElementById('modalUnggah');
-        var modalPratinjau = document.getElementById('modalPratinjau');
         var modalBerhasil = document.getElementById('modalBerhasil');
 
         if (e.target === modalUnggah) {
             closeModalUnggah();
-        }
-        if (e.target === modalPratinjau) {
-            closeModalPratinjau();
         }
         if (e.target === modalBerhasil) {
             closeModalBerhasil();

@@ -578,15 +578,18 @@
     </div>
     <div class="summary-col">
         <span class="summary-label">Produk</span>
-        <span class="summary-val-main">{{ $firstProduk->nama_produk ?? '-' }}</span>
-        <span class="summary-val-sub">
-            @if($firstProduk && $firstProduk->varian_produk)
-                {{ $firstProduk->varian_produk }}
+        @forelse($produkList as $produk)
+            <span class="summary-val-main">{{ $produk->nama_produk }}</span>
+            @if($produk->varian_produk || $produk->merek_dagang)
+                <span class="summary-val-sub">
+                    {{ $produk->varian_produk }}
+                    @if($produk->varian_produk && $produk->merek_dagang) • @endif
+                    {{ $produk->merek_dagang }}
+                </span>
             @endif
-            @if($firstProduk && $firstProduk->merek_dagang)
-                • {{ $firstProduk->merek_dagang }}
-            @endif
-        </span>
+        @empty
+            <span class="summary-val-main">-</span>
+        @endforelse
     </div>
     <div class="summary-col">
         <span class="summary-label">Auditor yang ditugaskan</span>
@@ -681,7 +684,7 @@
                 </div>
 
                 <div style="margin-top: 10px;">
-                    <textarea name="catatan_pemeriksaan" id="catatanPemeriksaanInput" class="catatan-textarea" rows="4" placeholder="Tulis catatan temuan atau hasil pemeriksaan...">{{ old('catatan_pemeriksaan', $pemeriksaan->catatan_pemeriksaan ?? 'Dokumen pengajuan lengkap dan terbaca. Data kedua produk, komposisi, pemasok bahan, serta alur produksi sesuai dengan dokumen pengajuan.') }}</textarea>
+                    <textarea name="catatan_pemeriksaan" id="catatanPemeriksaanInput" class="catatan-textarea" rows="4" placeholder="Tulis catatan temuan atau hasil pemeriksaan...">{{ old('catatan_pemeriksaan', $pemeriksaan->catatan_pemeriksaan ?? '') }}</textarea>
                     
                     <div id="catatanDefaultSub" class="catatan-sub">
                         Catat temuan, bukti pendukung, dan kesimpulan pemeriksaan.

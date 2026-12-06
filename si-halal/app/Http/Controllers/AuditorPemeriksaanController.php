@@ -51,11 +51,7 @@ class AuditorPemeriksaanController extends Controller
             ->join('pengajuan', 'penugasan.id_pengajuan', '=', 'pengajuan.id_pengajuan')
             ->join('pelaku_usaha', 'pengajuan.id_pelaku_usaha', '=', 'pelaku_usaha.id_pelaku_usaha')
             ->where('penugasan.id_auditor', $userId)
-            ->where(function ($q) use ($id) {
-                $q->where('penugasan.id_penugasan', $id)
-                  ->orWhere('pengajuan.id_pengajuan', $id)
-                  ->orWhere('pengajuan.nomor_pengajuan', $id);
-            })
+            ->where('penugasan.id_penugasan', $id)
             ->select(
                 'penugasan.*',
                 'pengajuan.id_pengajuan',
@@ -257,8 +253,6 @@ class AuditorPemeriksaanController extends Controller
             ->where('id_pengajuan', $penugasan->id_pengajuan)
             ->get();
 
-        $firstProduk = $produkList->first();
-
         return view('auditor.pemeriksaan', [
             'user' => $user,
             'unreadNotifications' => $unreadNotifications,
@@ -267,7 +261,6 @@ class AuditorPemeriksaanController extends Controller
             'checklistDokumen' => $checklistDokumen,
             'checklistProduk' => $checklistProduk,
             'produkList' => $produkList,
-            'firstProduk' => $firstProduk,
         ]);
     }
 

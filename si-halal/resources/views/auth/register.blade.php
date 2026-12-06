@@ -456,7 +456,7 @@
                             Anda dapat masuk setelah akun diaktifkan. Silakan menunggu proses verifikasi data oleh Admin LPH.
                         </p>
 
-                        <a href="{{ route('login') }}" class="btn-submit" style="text-decoration: none;">
+                        <a href="{{ route('login.auditor') }}" class="btn-submit" style="text-decoration: none;">
                             Kembali ke Halaman Masuk
                         </a>
                     </div>
@@ -588,6 +588,23 @@
                                 @endif
                             </div>
 
+                            <div class="form-group" id="keahlianLainnyaField" style="{{ old('keahlian') === 'Lainnya' ? '' : 'display: none;' }}">
+                                <label for="keahlian_lainnya" class="form-label">Keahlian lainnya</label>
+                                <input
+                                    type="text"
+                                    id="keahlian_lainnya"
+                                    name="keahlian_lainnya"
+                                    class="form-input {{ $errors->has('keahlian_lainnya') ? 'is-invalid' : '' }}"
+                                    placeholder="Tuliskan keahlian Anda"
+                                    value="{{ old('keahlian_lainnya') }}"
+                                    maxlength="100"
+                                    {{ old('keahlian') === 'Lainnya' ? 'required' : '' }}
+                                >
+                                @if ($errors->has('keahlian_lainnya'))
+                                    <span class="field-error-text">{{ $errors->first('keahlian_lainnya') }}</span>
+                                @endif
+                            </div>
+
                             <!-- Password -->
                             <div class="form-group">
                                 <label for="password" class="form-label">Password</label>
@@ -628,7 +645,7 @@
 
                         <!-- Link Kembali ke Halaman Masuk -->
                         <div class="login-back-link">
-                            Sudah punya akun? <a href="{{ route('login') }}">Masuk</a>
+                            Sudah punya akun? <a href="{{ route('login.auditor') }}">Masuk</a>
                         </div>
                     </form>
                 @endif
@@ -640,5 +657,21 @@
         </div>
     </div>
 
+<script>
+    const keahlianSelect = document.getElementById('keahlian');
+    const keahlianLainnyaField = document.getElementById('keahlianLainnyaField');
+    const keahlianLainnyaInput = document.getElementById('keahlian_lainnya');
+
+    if (keahlianSelect && keahlianLainnyaField && keahlianLainnyaInput) {
+        const toggleKeahlianLainnya = () => {
+            const showField = keahlianSelect.value === 'Lainnya';
+            keahlianLainnyaField.style.display = showField ? '' : 'none';
+            keahlianLainnyaInput.required = showField;
+        };
+
+        keahlianSelect.addEventListener('change', toggleKeahlianLainnya);
+        toggleKeahlianLainnya();
+    }
+</script>
 </body>
 </html>

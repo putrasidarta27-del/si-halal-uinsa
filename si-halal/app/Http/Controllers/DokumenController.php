@@ -42,29 +42,30 @@ class DokumenController extends Controller
     }
 
     /**
-     * Pastikan setiap pengajuan memiliki 6 baris dokumen persyaratan di tabel dokumen.
+     * Buat daftar awal persyaratan hanya saat pengajuan belum memiliki dokumen.
      */
-    protected function ensureStandardDocumentsExist($idPengajuan): void
+    protected function ensureInitialDocumentsExist($idPengajuan): void
     {
-        $existing = DB::table('dokumen')
+        $hasDocuments = DB::table('dokumen')
             ->where('id_pengajuan', $idPengajuan)
-            ->pluck('nama_dokumen')
-            ->toArray();
+            ->exists();
+
+        if ($hasDocuments) {
+            return;
+        }
 
         foreach ($this->standardDocuments as $docName) {
-            if (!in_array($docName, $existing)) {
-                DB::table('dokumen')->insert([
-                    'id_pengajuan' => $idPengajuan,
-                    'id_user' => null,
-                    'nama_dokumen' => $docName,
-                    'jenis_dokumen' => 'Persyaratan',
-                    'nama_file' => null,
-                    'path_file' => null,
-                    'ukuran_file' => null,
-                    'tanggal_unggah' => null,
-                    'status_dokumen' => 'Belum Tersedia',
-                ]);
-            }
+            DB::table('dokumen')->insert([
+                'id_pengajuan' => $idPengajuan,
+                'id_user' => null,
+                'nama_dokumen' => $docName,
+                'jenis_dokumen' => 'Persyaratan',
+                'nama_file' => null,
+                'path_file' => null,
+                'ukuran_file' => null,
+                'tanggal_unggah' => null,
+                'status_dokumen' => 'Belum Tersedia',
+            ]);
         }
     }
 
@@ -208,8 +209,8 @@ class DokumenController extends Controller
 
         $pelaku = DB::table('pelaku_usaha')->where('id_pelaku_usaha', $pengajuan->id_pelaku_usaha)->first();
 
-        // Pastikan 6 baris dokumen persyaratan standar sudah dibuat
-        $this->ensureStandardDocumentsExist($idPengajuan);
+        // Buat daftar awal, tetapi jangan memulihkan dokumen yang sengaja dihapus/diubah namanya.
+        $this->ensureInitialDocumentsExist($idPengajuan);
 
         $dokumenList = DB::table('dokumen')
             ->where('id_pengajuan', $idPengajuan)
@@ -231,6 +232,150 @@ class DokumenController extends Controller
             'countTotal' => $countTotal,
             'isLengkap' => $isLengkap,
         ]);
+    }
+
+    public function addRequirement(Request $request, $idPengajuan)
+    {
+        if (!DB::table('pengajuan')->where('id_pengajuan', $idPengajuan)->exists()) {
+            return redirect()->route('admin.dokumen')->with('error', 'Data pengajuan tidak ditemukan.');
+        }
+
+        $request->merge(['nama_dokumen' => trim((string) $request->input('nama_dokumen'))]);
+        $validated = $request->validate([
+            'nama_dokumen' => [
+                'required',
+                'string',
+                'max:150',
+                Rule::unique('dokumen', 'nama_dokumen')->where('id_pengajuan', $idPengajuan),
+            ],
+        ], [
+            'nama_dokumen.required' => 'Nama dokumen wajib diisi.',
+            'nama_dokumen.max' => 'Nama dokumen maksimal 150 karakter.',
+            'nama_dokumen.unique' => 'Nama dokumen tersebut sudah ada pada pengajuan ini.',
+        ]);
+
+        DB::table('dokumen')->insert([
+            'id_pengajuan' => $idPengajuan,
+            'id_user' => Auth::id(),
+            'nama_dokumen' => $validated['nama_dokumen'],
+            'jenis_dokumen' => 'Persyaratan',
+            'nama_file' => null,
+            'path_file' => null,
+            'ukuran_file' => null,
+            'tanggal_unggah' => null,
+            'status_dokumen' => 'Belum Tersedia',
+        ]);
+
+        return redirect()->route('admin.dokumen.show', $idPengajuan)
+            ->with('success', 'Nama dokumen berhasil ditambahkan.');
+    }
+
+    public function renameRequirement(Request $request, $idPengajuan, $idDokumen)
+    {
+        $dokumen = DB::table('dokumen')
+            ->where('id_dokumen', $idDokumen)
+            ->where('id_pengajuan', $idPengajuan)
+            ->first();
+
+        if (!$dokumen) {
+            return redirect()->route('admin.dokumen.show', $idPengajuan)
+                ->with('error', 'Dokumen tidak ditemukan pada pengajuan ini.');
+        }
+
+        $request->merge(['nama_dokumen' => trim((string) $request->input('nama_dokumen'))]);
+        $validated = $request->validate([
+            'nama_dokumen' => [
+                'required',
+                'string',
+                'max:150',
+                Rule::unique('dokumen', 'nama_dokumen')
+                    ->where('id_pengajuan', $idPengajuan)
+                    ->ignore($idDokumen, 'id_dokumen'),
+            ],
+        ], [
+            'nama_dokumen.required' => 'Nama dokumen wajib diisi.',
+            'nama_dokumen.max' => 'Nama dokumen maksimal 150 karakter.',
+            'nama_dokumen.unique' => 'Nama dokumen tersebut sudah ada pada pengajuan ini.',
+        ]);
+
+        DB::table('dokumen')
+            ->where('id_dokumen', $idDokumen)
+            ->where('id_pengajuan', $idPengajuan)
+            ->update(['nama_dokumen' => $validated['nama_dokumen']]);
+
+        return redirect()->route('admin.dokumen.show', $idPengajuan)
+            ->with('success', 'Nama dokumen berhasil diperbarui.');
+    }
+
+    public function deleteRequirement($idPengajuan, $idDokumen)
+    {
+        $dokumen = DB::table('dokumen')
+            ->where('id_dokumen', $idDokumen)
+            ->where('id_pengajuan', $idPengajuan)
+            ->first();
+
+        if (!$dokumen) {
+            return redirect()->route('admin.dokumen.show', $idPengajuan)
+                ->with('error', 'Dokumen tidak ditemukan pada pengajuan ini.');
+        }
+
+        if (DB::table('dokumen_revisi')->where('id_dokumen_awal', $idDokumen)->exists()) {
+            return redirect()->route('admin.dokumen.show', $idPengajuan)
+                ->with('error', 'Dokumen tidak dapat dihapus karena memiliki riwayat revisi.');
+        }
+
+        $documentCount = DB::table('dokumen')->where('id_pengajuan', $idPengajuan)->count();
+        if ($documentCount <= 1) {
+            return redirect()->route('admin.dokumen.show', $idPengajuan)
+                ->with('error', 'Minimal satu jenis dokumen harus tersedia pada pengajuan.');
+        }
+
+        DB::table('dokumen')
+            ->where('id_dokumen', $idDokumen)
+            ->where('id_pengajuan', $idPengajuan)
+            ->delete();
+
+        $fileDeleted = $this->deleteStoredDocumentFile($idPengajuan, $dokumen->path_file);
+        $redirect = redirect()->route('admin.dokumen.show', $idPengajuan);
+
+        if (!$fileDeleted) {
+            return $redirect->with('warning', 'Nama dokumen berhasil dihapus, tetapi berkas fisiknya gagal dihapus.');
+        }
+
+        return $redirect->with('success', 'Dokumen berhasil dihapus.');
+    }
+
+    private function deleteStoredDocumentFile($idPengajuan, ?string $path): bool
+    {
+        if (empty($path)) {
+            return true;
+        }
+
+        $relativePath = ltrim($path, '/');
+        $storagePrefix = 'dokumen/' . $idPengajuan . '/';
+        if (Str::startsWith($relativePath, $storagePrefix)) {
+            if (!Storage::disk('public')->exists($relativePath)) {
+                return true;
+            }
+
+            return Storage::disk('public')->delete($relativePath);
+        }
+
+        if (!Str::startsWith($relativePath, 'uploads/')) {
+            return true;
+        }
+
+        $uploadsRoot = realpath(public_path('uploads'));
+        $resolvedPath = realpath(public_path($relativePath));
+        if ($resolvedPath === false) {
+            return true;
+        }
+
+        if ($uploadsRoot === false || !Str::startsWith($resolvedPath, $uploadsRoot . DIRECTORY_SEPARATOR)) {
+            return false;
+        }
+
+        return unlink($resolvedPath);
     }
 
     /**

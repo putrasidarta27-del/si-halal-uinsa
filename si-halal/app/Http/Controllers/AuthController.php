@@ -12,7 +12,7 @@ class AuthController extends Controller
     /**
      * Show login form.
      */
-    public function showLoginForm()
+    public function showAdminLoginForm()
     {
         if (Auth::check()) {
             $user = Auth::user();
@@ -23,13 +23,37 @@ class AuthController extends Controller
             }
         }
 
-        return view('auth.login');
+        return view('auth.login', ['loginRole' => 'admin']);
+    }
+
+    public function showAuditorLoginForm()
+    {
+        if (Auth::check()) {
+            $user = Auth::user();
+            if ($user->role === 'Admin LPH') {
+                return redirect()->route('admin.dashboard');
+            } elseif ($user->role === 'Auditor') {
+                return redirect()->route('auditor.dashboard');
+            }
+        }
+
+        return view('auth.login', ['loginRole' => 'auditor']);
     }
 
     /**
      * Handle login submission.
      */
-    public function login(Request $request)
+    public function loginAdmin(Request $request)
+    {
+        return $this->authenticate($request, 'Admin LPH');
+    }
+
+    public function loginAuditor(Request $request)
+    {
+        return $this->authenticate($request, 'Auditor');
+    }
+
+    private function authenticate(Request $request, string $expectedRole)
     {
         $request->validate([
             'login' => 'required|string',
@@ -49,6 +73,12 @@ class AuthController extends Controller
         if (!$user || !Hash::check($password, $user->password_hash)) {
             return back()
                 ->withErrors(['login' => 'Username/email atau password yang Anda masukkan salah.'])
+                ->withInput($request->only('login'));
+        }
+
+        if ($user->role !== $expectedRole) {
+            return back()
+                ->withErrors(['login' => 'Akun ini tidak terdaftar untuk halaman masuk tersebut.'])
                 ->withInput($request->only('login'));
         }
 
@@ -116,7 +146,8 @@ class AuthController extends Controller
             'email' => 'required|email|max:100|unique:users,email',
             'no_telepon' => 'required|string|max:20',
             'no_registrasi_auditor' => 'required|string|max:30',
-            'keahlian' => 'required|string|max:100',
+            'keahlian' => ['required', 'string', 'max:100'],
+            'keahlian_lainnya' => ['required_if:keahlian,Lainnya', 'nullable', 'string', 'max:100'],
             'password' => 'required|string|min:8|same:konfirmasi_password',
             'konfirmasi_password' => 'required|string',
         ], [
@@ -129,6 +160,7 @@ class AuthController extends Controller
             'no_telepon.required' => 'No. telepon wajib diisi.',
             'no_registrasi_auditor.required' => 'No. registrasi auditor wajib diisi.',
             'keahlian.required' => 'Keahlian wajib dipilih.',
+            'keahlian_lainnya.required_if' => 'Keahlian lainnya wajib diisi.',
             'password.required' => 'Password wajib diisi.',
             'password.min' => 'Minimal 8 karakter.',
             'password.same' => 'Konfirmasi password tidak sama.',
@@ -146,7 +178,9 @@ class AuthController extends Controller
             'no_telepon' => trim($request->input('no_telepon')),
             'kode_auditor' => null,
             'no_registrasi_auditor' => trim($request->input('no_registrasi_auditor')),
-            'keahlian' => trim($request->input('keahlian')),
+            'keahlian' => trim($request->input('keahlian')) === 'Lainnya'
+                ? trim($request->input('keahlian_lainnya'))
+                : trim($request->input('keahlian')),
             'ketersediaan' => 'Tersedia',
             'status_aktif' => 0,
             'status_verifikasi' => 'Menunggu',
@@ -161,11 +195,12 @@ class AuthController extends Controller
      */
     public function logout(Request $request)
     {
+        $role = Auth::user()->role;
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login');
+        return redirect()->route($role === 'Auditor' ? 'login.auditor' : 'login.admin');
     }
 
     /**

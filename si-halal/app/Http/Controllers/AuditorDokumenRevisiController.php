@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\FindingDeduplicator;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Validator;
 
 class AuditorDokumenRevisiController extends Controller
@@ -81,11 +83,7 @@ class AuditorDokumenRevisiController extends Controller
             ->join('pengajuan', 'penugasan.id_pengajuan', '=', 'pengajuan.id_pengajuan')
             ->join('pelaku_usaha', 'pengajuan.id_pelaku_usaha', '=', 'pelaku_usaha.id_pelaku_usaha')
             ->where('penugasan.id_auditor', $userId)
-            ->where(function ($q) use ($id) {
-                $q->where('penugasan.id_penugasan', $id)
-                  ->orWhere('pengajuan.id_pengajuan', $id)
-                  ->orWhere('pengajuan.nomor_pengajuan', $id);
-            })
+            ->where('penugasan.id_penugasan', $id)
             ->select(
                 'penugasan.*',
                 'pengajuan.id_pengajuan',
@@ -140,39 +138,80 @@ class AuditorDokumenRevisiController extends Controller
                 ->with('error', 'Penugasan tidak ditemukan atau Anda tidak memiliki akses ke pengajuan ini.');
         }
 
-        // Ambil data produk pengajuan untuk header/info
-        $firstProduk = DB::table('produk')
+        // Ambil seluruh produk agar dokumen tidak dianggap hanya milik produk pertama.
+        $produkList = DB::table('produk')
             ->where('id_pengajuan', $penugasan->id_pengajuan)
-            ->first();
+            ->orderBy('id_produk')
+            ->get();
 
-        // Ambil pemeriksaan terakhir untuk pengajuan ini
+        // Tampilkan catatan dari siklus pemeriksaan yang meminta perbaikan.
         $pemeriksaan = DB::table('pemeriksaan')
             ->where('id_penugasan', $penugasan->id_penugasan)
+            ->where('hasil_pemeriksaan', 'Tidak Sesuai')
+            ->where(function ($query) {
+                $query->where('status_pemeriksaan', 'Final')
+                    ->orWhereNull('status_pemeriksaan');
+            })
             ->orderBy('id_pemeriksaan', 'desc')
             ->first();
+        if (!$pemeriksaan) {
+            $pemeriksaan = DB::table('pemeriksaan')
+                ->where('id_penugasan', $penugasan->id_penugasan)
+                ->where(function ($query) {
+                    $query->where('status_pemeriksaan', 'Final')
+                        ->orWhereNull('status_pemeriksaan');
+                })
+                ->orderBy('id_pemeriksaan', 'desc')
+                ->first();
+        }
 
-        // Ambil daftar catatan_perbaikan yang harus diperbaiki
-        $catatanList = DB::table('catatan_perbaikan')
-            ->join('pemeriksaan', 'catatan_perbaikan.id_pemeriksaan', '=', 'pemeriksaan.id_pemeriksaan')
-            ->where('pemeriksaan.id_penugasan', $penugasan->id_penugasan)
-            ->select('catatan_perbaikan.*')
-            ->orderBy('catatan_perbaikan.id_catatan', 'asc')
-            ->get();
+        $catatanList = collect();
+        if ($pemeriksaan) {
+            $catatanList = DB::table('catatan_perbaikan')
+                ->join('pemeriksaan as siklus_catatan', 'catatan_perbaikan.id_pemeriksaan', '=', 'siklus_catatan.id_pemeriksaan')
+                ->where('siklus_catatan.id_penugasan', $penugasan->id_penugasan)
+                ->where('siklus_catatan.putaran_ke', '<=', $pemeriksaan->putaran_ke)
+                ->where(function ($query) use ($pemeriksaan) {
+                    $query->where('catatan_perbaikan.id_pemeriksaan', $pemeriksaan->id_pemeriksaan)
+                        ->orWhere('catatan_perbaikan.status_tindak_lanjut', '!=', 'Sudah Sesuai');
+                })
+                ->whereNull('catatan_perbaikan.deleted_at')
+                ->select('catatan_perbaikan.*')
+                ->orderBy('id_catatan', 'asc')
+                ->get();
+        }
+        $catatanList = FindingDeduplicator::group($catatanList);
 
         // Ambil daftar dokumen_revisi yang sudah diunggah untuk pengajuan ini
         $dokumenRevisiList = DB::table('dokumen_revisi')
             ->leftJoin('catatan_perbaikan', 'dokumen_revisi.id_catatan', '=', 'catatan_perbaikan.id_catatan')
+            ->leftJoin('users', 'dokumen_revisi.id_user', '=', 'users.id_user')
             ->where('dokumen_revisi.id_pengajuan', $penugasan->id_pengajuan)
             ->select(
                 'dokumen_revisi.*',
                 'catatan_perbaikan.kategori_temuan',
-                'catatan_perbaikan.instruksi_perbaikan'
+                'catatan_perbaikan.instruksi_perbaikan',
+                'users.nama as nama_uploader'
             )
             ->orderBy('dokumen_revisi.id_dokumen_revisi', 'asc')
             ->get();
 
         // Hitung total dokumen revisi
         $totalDokumenRevisi = $dokumenRevisiList->count();
+        $activeCatatanIds = $catatanList->flatMap(function ($catatan) {
+            return $catatan->related_catatan_ids ?? [$catatan->id_catatan];
+        })->map(function ($idCatatan) {
+            return (int) $idCatatan;
+        })->unique()->values()->all();
+        $dokumenTanpaCatatanAktif = $dokumenRevisiList->filter(function ($dokumen) use ($activeCatatanIds) {
+            return empty($dokumen->id_catatan)
+                || !in_array((int) $dokumen->id_catatan, $activeCatatanIds, true);
+        })->values();
+
+        $selectedCatatanId = $request->query('catatan');
+        if (!$catatanList->contains('id_catatan', $selectedCatatanId)) {
+            $selectedCatatanId = null;
+        }
 
         // Dokumen aktif untuk preview panel kanan
         $selectedDocId = $request->query('doc');
@@ -184,23 +223,65 @@ class AuditorDokumenRevisiController extends Controller
             $activeDoc = $dokumenRevisiList->first();
         }
 
-        // Dokumen awal pengajuan (untuk tab arsip)
-        $dokumenAwal = DB::table('dokumen')
+        // Dokumen awal pengajuan dapat dibuka sebagai arsip.
+        $dokumenAwalList = DB::table('dokumen')
             ->where('id_pengajuan', $penugasan->id_pengajuan)
-            ->first();
+            ->orderBy('id_dokumen')
+            ->get();
 
         return view('auditor.dokumen-revisi', [
             'user' => $user,
             'unreadNotifications' => $unreadNotifications,
             'penugasan' => $penugasan,
-            'firstProduk' => $firstProduk,
+            'produkList' => $produkList,
             'pemeriksaan' => $pemeriksaan,
             'catatanList' => $catatanList,
             'dokumenRevisiList' => $dokumenRevisiList,
+            'dokumenTanpaCatatanAktif' => $dokumenTanpaCatatanAktif,
             'totalDokumenRevisi' => $totalDokumenRevisi,
             'activeDoc' => $activeDoc,
-            'dokumenAwal' => $dokumenAwal,
+            'selectedCatatanId' => $selectedCatatanId,
+            'dokumenAwalList' => $dokumenAwalList,
             'urlPemeriksaanUlang' => route('auditor.ulang.show', $penugasan->id_penugasan),
+        ]);
+    }
+
+    public function serveDocument($idDokumenRevisi)
+    {
+        $dokumen = DB::table('dokumen_revisi')
+            ->where('id_dokumen_revisi', $idDokumenRevisi)
+            ->first();
+
+        if (
+            !$dokumen
+            || !DB::table('penugasan')
+                ->where('id_pengajuan', $dokumen->id_pengajuan)
+                ->where('id_auditor', Auth::id())
+                ->exists()
+        ) {
+            abort(404, 'Dokumen revisi tidak ditemukan.');
+        }
+
+        $relativePath = ltrim(str_replace('\\', '/', (string) $dokumen->path_file), '/');
+        $uploadsRoot = realpath(public_path('uploads'));
+        $absolutePath = Str::startsWith($relativePath, 'uploads/')
+            ? realpath(public_path($relativePath))
+            : false;
+
+        if (
+            $absolutePath === false
+            || $uploadsRoot === false
+            || !Str::startsWith($absolutePath, $uploadsRoot . DIRECTORY_SEPARATOR)
+        ) {
+            abort(404, 'Berkas dokumen revisi tidak ditemukan.');
+        }
+
+        $mimeType = mime_content_type($absolutePath) ?: 'application/octet-stream';
+        $fileName = str_replace(["\r", "\n", '"'], '', basename($dokumen->nama_file ?: $relativePath));
+
+        return response()->file($absolutePath, [
+            'Content-Type' => $mimeType,
+            'Content-Disposition' => 'inline; filename="' . $fileName . '"',
         ]);
     }
 
@@ -221,7 +302,7 @@ class AuditorDokumenRevisiController extends Controller
 
         // Validasi server-side bahasa Indonesia (jenis dan ukuran file sesuai gambar)
         $validator = Validator::make($request->all(), [
-            'id_catatan' => 'nullable|exists:catatan_perbaikan,id_catatan',
+            'id_catatan' => 'required|integer|exists:catatan_perbaikan,id_catatan',
             'nama_dokumen' => 'nullable|string|max:150',
             'keterangan_revisi' => 'required|string',
             'file_dokumen' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120', // Maksimal 5 MB
@@ -238,6 +319,47 @@ class AuditorDokumenRevisiController extends Controller
                 ->withInput()
                 ->with('validation_error', true)
                 ->with('validation_message', $validator->errors()->first());
+        }
+
+        $pemeriksaan = DB::table('pemeriksaan')
+            ->where('id_penugasan', $penugasan->id_penugasan)
+            ->where('hasil_pemeriksaan', 'Tidak Sesuai')
+            ->where(function ($query) {
+                $query->where('status_pemeriksaan', 'Final')
+                    ->orWhereNull('status_pemeriksaan');
+            })
+            ->orderBy('id_pemeriksaan', 'desc')
+            ->first();
+        if (!$pemeriksaan) {
+            $pemeriksaan = DB::table('pemeriksaan')
+                ->where('id_penugasan', $penugasan->id_penugasan)
+                ->where(function ($query) {
+                    $query->where('status_pemeriksaan', 'Final')
+                        ->orWhereNull('status_pemeriksaan');
+                })
+                ->orderBy('id_pemeriksaan', 'desc')
+                ->first();
+        }
+
+        if (
+            !$pemeriksaan
+            || !DB::table('catatan_perbaikan')
+                ->join('pemeriksaan as siklus_catatan', 'catatan_perbaikan.id_pemeriksaan', '=', 'siklus_catatan.id_pemeriksaan')
+                ->where('catatan_perbaikan.id_catatan', $request->input('id_catatan'))
+                ->where('siklus_catatan.id_penugasan', $penugasan->id_penugasan)
+                ->where('siklus_catatan.putaran_ke', '<=', $pemeriksaan->putaran_ke)
+                ->where(function ($query) use ($pemeriksaan) {
+                    $query->where('catatan_perbaikan.id_pemeriksaan', $pemeriksaan->id_pemeriksaan)
+                        ->orWhere('catatan_perbaikan.status_tindak_lanjut', '!=', 'Sudah Sesuai');
+                })
+                ->whereNull('catatan_perbaikan.deleted_at')
+                ->exists()
+        ) {
+            return redirect()->route('auditor.revisi.show', $penugasan->id_penugasan)
+                ->withErrors(['id_catatan' => 'Catatan tidak termasuk dalam siklus pemeriksaan ini.'])
+                ->with('validation_error', true)
+                ->with('validation_message', 'Pilih temuan aktif yang benar untuk dokumen revisi ini.')
+                ->withInput();
         }
 
         try {
@@ -257,7 +379,7 @@ class AuditorDokumenRevisiController extends Controller
             $file->move($destinationDir, $fileName);
             $pathFile = 'uploads/dokumen-revisi/' . $fileName;
 
-            $idCatatan = $request->input('id_catatan');
+            $idCatatan = (int) $request->input('id_catatan');
             $keterangan = trim($request->input('keterangan_revisi'));
             $namaDokumen = trim($request->input('nama_dokumen'));
             if (empty($namaDokumen)) {
@@ -269,12 +391,6 @@ class AuditorDokumenRevisiController extends Controller
                 ->where('id_pengajuan', $penugasan->id_pengajuan)
                 ->max('revisi_ke') ?? 0;
             $revisiKe = (int) $maxRevisiKe + 1;
-
-            // Ambil id pemeriksaan aktif
-            $pemeriksaan = DB::table('pemeriksaan')
-                ->where('id_penugasan', $penugasan->id_penugasan)
-                ->orderBy('id_pemeriksaan', 'desc')
-                ->first();
 
             // Ambil dokumen awal jika ada
             $idDokumenAwal = DB::table('dokumen')
@@ -291,7 +407,7 @@ class AuditorDokumenRevisiController extends Controller
                 // 1. Insert dokumen_revisi
                 $insertedDocId = DB::table('dokumen_revisi')->insertGetId([
                     'id_pengajuan' => $penugasan->id_pengajuan,
-                    'id_catatan' => !empty($idCatatan) ? $idCatatan : null,
+                    'id_catatan' => $idCatatan,
                     'id_dokumen_awal' => $idDokumenAwal ?: null,
                     'id_user' => $user->id_user,
                     'revisi_ke' => $revisiKe,
@@ -306,23 +422,14 @@ class AuditorDokumenRevisiController extends Controller
                 ]);
 
                 // 2. Ubah catatan_perbaikan.status_tindak_lanjut menjadi 'Revisi Diterima'
-                if (!empty($idCatatan)) {
-                    DB::table('catatan_perbaikan')
-                        ->where('id_catatan', $idCatatan)
-                        ->update(['status_tindak_lanjut' => 'Revisi Diterima']);
-                } else {
-                    // Jika catatan tidak dipilih spesifik, perbarui catatan perbaikan yang terkait
-                    DB::table('catatan_perbaikan')
-                        ->join('pemeriksaan', 'catatan_perbaikan.id_pemeriksaan', '=', 'pemeriksaan.id_pemeriksaan')
-                        ->where('pemeriksaan.id_penugasan', $penugasan->id_penugasan)
-                        ->whereIn('catatan_perbaikan.status_tindak_lanjut', ['Menunggu Perbaikan', 'Dalam Perbaikan'])
-                        ->update(['catatan_perbaikan.status_tindak_lanjut' => 'Revisi Diterima']);
-                }
+                DB::table('catatan_perbaikan')
+                    ->where('id_catatan', $idCatatan)
+                    ->update(['status_tindak_lanjut' => 'Revisi Diterima']);
 
                 // 3. Insert riwayat_revisi dengan jenis_entri 'Dokumen Revisi'
                 DB::table('riwayat_revisi')->insert([
                     'id_pengajuan' => $penugasan->id_pengajuan,
-                    'id_catatan' => !empty($idCatatan) ? $idCatatan : null,
+                    'id_catatan' => $idCatatan,
                     'id_dokumen_revisi' => $insertedDocId,
                     'id_pemeriksaan' => $pemeriksaan->id_pemeriksaan ?? null,
                     'id_user' => $user->id_user,

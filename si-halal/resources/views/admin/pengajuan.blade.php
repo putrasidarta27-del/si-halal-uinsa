@@ -91,6 +91,11 @@
         background: #195247;
         color: #FFFFFF;
     }
+    .btn-tambah-manual:active,
+    .btn-tambah-manual:focus-visible {
+        background: #0B3028;
+        color: #FFFFFF;
+    }
 
     /* Detail / Action Buttons in Table */
     .btn-table-detail {
@@ -107,6 +112,11 @@
     }
     .btn-table-detail:hover {
         background-color: #DEECE2;
+    }
+    .btn-table-detail:active,
+    .btn-table-detail:focus-visible {
+        background-color: #D2E4D7;
+        color: #103F35;
     }
     .btn-table-edit {
         display: inline-flex;
@@ -125,6 +135,11 @@
         background-color: #F6F8F6;
         border-color: #CBD9D0;
     }
+    .btn-table-edit:active,
+    .btn-table-edit:focus-visible {
+        background-color: #E8F0EA;
+        color: #103F35;
+    }
 
     /* Pagination */
     .pagination-bar {
@@ -137,6 +152,27 @@
         color: #6A7C70;
         flex-wrap: wrap;
         gap: 12px;
+    }
+    .pagination-summary {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        white-space: nowrap;
+        line-height: 1.5;
+    }
+    .pagination-summary strong {
+        color: #203B2E;
+        font-weight: 600;
+    }
+    .clickable-row {
+        cursor: pointer;
+    }
+    .clickable-row:hover {
+        background-color: #F8FAF8;
+    }
+    .clickable-row:focus-visible {
+        outline: 2px solid #103F35;
+        outline-offset: -2px;
     }
     .pagination-links {
         display: flex;
@@ -166,6 +202,11 @@
         background: #103F35;
         color: #FFFFFF;
         font-weight: 600;
+    }
+    .page-btn.active:active,
+    .page-btn.active:focus-visible {
+        background: #0B3028;
+        color: #FFFFFF;
     }
     .page-btn.disabled {
         opacity: 0.5;
@@ -558,7 +599,7 @@
                     </thead>
                     <tbody>
                         @forelse ($pengajuanList as $p)
-                            <tr>
+                            <tr class="clickable-row" data-href="{{ route('admin.pengajuan.show', $p->id_pengajuan) }}" tabindex="0" role="link" aria-label="Lihat detail pengajuan {{ $p->nomor_pengajuan }}">
                                 <td style="padding-left: 20px;">
                                     <span class="code-reg" style="font-weight: 600; color: #103F35;">{{ $p->nomor_pengajuan }}</span>
                                 </td>
@@ -611,8 +652,12 @@
 
             <!-- Pagination Bar -->
             <div class="pagination-bar">
-                <div>
-                    Menampilkan {{ $pengajuanList->firstItem() ?? 0 }}–{{ $pengajuanList->lastItem() ?? 0 }} dari {{ $pengajuanList->total() }} pengajuan
+                <div class="pagination-summary">
+                    <span>Menampilkan</span>
+                    <strong>{{ number_format($pengajuanList->firstItem() ?? 0, 0, ',', '.') }}–{{ number_format($pengajuanList->lastItem() ?? 0, 0, ',', '.') }}</strong>
+                    <span>dari</span>
+                    <strong>{{ number_format($pengajuanList->total(), 0, ',', '.') }}</strong>
+                    <span>pengajuan</span>
                 </div>
 
                 @if ($pengajuanList->hasPages())
@@ -1436,6 +1481,20 @@
 
 @section('extra-js')
 <script>
+    document.querySelectorAll('.clickable-row[data-href]').forEach((row) => {
+        row.addEventListener('click', (event) => {
+            if (event.target.closest('a, button, input, select, textarea')) return;
+            window.location.assign(row.dataset.href);
+        });
+
+        row.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                window.location.assign(row.dataset.href);
+            }
+        });
+    });
+
     document.addEventListener('DOMContentLoaded', function () {
         // Fungsi helper untuk toggle input custom saat opsi "Lainnya" dipilih
         function setupDropdownLainnya(selectId, wrapId, inputId) {

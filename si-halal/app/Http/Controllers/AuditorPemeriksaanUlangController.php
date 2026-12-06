@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\FindingDeduplicator;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -66,11 +67,7 @@ class AuditorPemeriksaanUlangController extends Controller
             ->join('pengajuan', 'penugasan.id_pengajuan', '=', 'pengajuan.id_pengajuan')
             ->join('pelaku_usaha', 'pengajuan.id_pelaku_usaha', '=', 'pelaku_usaha.id_pelaku_usaha')
             ->where('penugasan.id_auditor', $userId)
-            ->where(function ($q) use ($id) {
-                $q->where('penugasan.id_penugasan', $id)
-                  ->orWhere('pengajuan.id_pengajuan', $id)
-                  ->orWhere('pengajuan.nomor_pengajuan', $id);
-            })
+            ->where('penugasan.id_penugasan', $id)
             ->select(
                 'penugasan.*',
                 'pengajuan.id_pengajuan',
@@ -84,6 +81,85 @@ class AuditorPemeriksaanUlangController extends Controller
                 'pelaku_usaha.skala_usaha'
             )
             ->first();
+    }
+
+    protected function getPreviousCatatan($idPenugasan, $putaranKe)
+    {
+        $previousPutaranKe = max(1, (int) $putaranKe - 1);
+
+        $catatanList = DB::table('catatan_perbaikan')
+            ->join('pemeriksaan', 'catatan_perbaikan.id_pemeriksaan', '=', 'pemeriksaan.id_pemeriksaan')
+            ->where('pemeriksaan.id_penugasan', $idPenugasan)
+            ->where('pemeriksaan.putaran_ke', '<', $putaranKe)
+            ->where(function ($query) use ($previousPutaranKe) {
+                $query->where('pemeriksaan.putaran_ke', $previousPutaranKe)
+                    ->orWhere(function ($olderRounds) use ($previousPutaranKe) {
+                        $olderRounds->where('pemeriksaan.putaran_ke', '<', $previousPutaranKe)
+                            ->where('catatan_perbaikan.status_tindak_lanjut', '!=', 'Sudah Sesuai');
+                    });
+            })
+            ->whereNull('catatan_perbaikan.deleted_at')
+            ->select('catatan_perbaikan.*')
+            ->orderBy('id_catatan', 'asc')
+            ->get();
+
+        return FindingDeduplicator::group($catatanList);
+    }
+
+    protected function validateFindingResults($results, $catatanList, $requireAll, $hasilPemeriksaan = null)
+    {
+        if (!is_array($results)) {
+            return 'Pilih hasil pemeriksaan untuk setiap temuan.';
+        }
+
+        $validIds = $catatanList->pluck('id_catatan')->map(function ($idCatatan) {
+            return (string) $idCatatan;
+        })->all();
+
+        foreach ($results as $idCatatan => $hasilTemuan) {
+            if (
+                !in_array((string) $idCatatan, $validIds, true)
+                || (
+                    !in_array($hasilTemuan, ['Sesuai', 'Tidak Sesuai'], true)
+                    && !(!$requireAll && $hasilTemuan === '')
+                )
+            ) {
+                return 'Hasil pemeriksaan temuan tidak valid. Muat ulang halaman dan coba lagi.';
+            }
+        }
+
+        if ($requireAll && count($results) !== count($validIds)) {
+            return 'Pilih hasil pemeriksaan untuk seluruh temuan sebelum menyelesaikan pemeriksaan ulang.';
+        }
+
+        if ($hasilPemeriksaan === 'Sesuai' && in_array('Tidak Sesuai', $results, true)) {
+            return 'Hasil akhir tidak dapat Sesuai selama masih ada temuan yang Belum Sesuai.';
+        }
+
+        return null;
+    }
+
+    protected function persistFindingResults($results, $catatanList)
+    {
+        foreach ($results as $idCatatan => $hasilTemuan) {
+            if ($hasilTemuan === '') {
+                continue;
+            }
+
+            $catatan = $catatanList->firstWhere('id_catatan', $idCatatan);
+            $relatedCatatanIds = $catatan->related_catatan_ids ?? [$idCatatan];
+            $statusCatatan = $hasilTemuan === 'Sesuai' ? 'Sudah Sesuai' : 'Menunggu Perbaikan';
+            $statusDokumen = $hasilTemuan === 'Sesuai' ? 'Sudah Diperiksa' : 'Perlu Perbaikan Kembali';
+
+            DB::table('catatan_perbaikan')
+                ->whereIn('id_catatan', $relatedCatatanIds)
+                ->whereNull('deleted_at')
+                ->update(['status_tindak_lanjut' => $statusCatatan]);
+
+            DB::table('dokumen_revisi')
+                ->whereIn('id_catatan', $relatedCatatanIds)
+                ->update(['status_dokumen_revisi' => $statusDokumen]);
+        }
     }
 
     /**
@@ -123,10 +199,11 @@ class AuditorPemeriksaanUlangController extends Controller
                 ->with('error', 'Penugasan tidak ditemukan atau Anda tidak memiliki akses ke pengajuan ini.');
         }
 
-        // Ambil data produk pengajuan
-        $firstProduk = DB::table('produk')
+        // Ambil seluruh produk pengajuan agar konteks pemeriksaan tidak hanya menampilkan produk pertama.
+        $produkList = DB::table('produk')
             ->where('id_pengajuan', $penugasan->id_pengajuan)
-            ->first();
+            ->orderBy('id_produk')
+            ->get();
 
         // Pemeriksaan awal (putaran 1)
         $pemeriksaanAwal = DB::table('pemeriksaan')
@@ -211,14 +288,11 @@ class AuditorPemeriksaanUlangController extends Controller
             ->where('id_pemeriksaan', $pemeriksaanUlang->id_pemeriksaan)
             ->get();
 
-        // Catatan perbaikan sebelumnya (putaran sebelumnya)
-        $catatanSebelumnya = DB::table('catatan_perbaikan')
-            ->join('pemeriksaan', 'catatan_perbaikan.id_pemeriksaan', '=', 'pemeriksaan.id_pemeriksaan')
-            ->where('pemeriksaan.id_penugasan', $penugasan->id_penugasan)
-            ->where('pemeriksaan.putaran_ke', '<', $pemeriksaanUlang->putaran_ke)
-            ->select('catatan_perbaikan.*')
-            ->orderBy('catatan_perbaikan.id_catatan', 'asc')
-            ->get();
+        // Tampilkan semua temuan dari putaran terakhir dan temuan lama yang belum selesai.
+        $catatanSebelumnya = $this->getPreviousCatatan(
+            $penugasan->id_penugasan,
+            $pemeriksaanUlang->putaran_ke
+        );
 
         // Dokumen revisi yang diterima untuk pengajuan ini
         $dokumenRevisiList = DB::table('dokumen_revisi')
@@ -228,19 +302,25 @@ class AuditorPemeriksaanUlangController extends Controller
 
         // Gandengkan catatan perbaikan dengan dokumen revisinya
         foreach ($catatanSebelumnya as $catatan) {
-            $catatan->dokumen = $dokumenRevisiList->where('id_catatan', $catatan->id_catatan);
-            if ($catatan->dokumen->isEmpty()) {
-                // Jika tidak spesifik id_catatan, coba padankan atau ambil dokumen revisi
-                $catatan->dokumen = $dokumenRevisiList;
-            }
+            $relatedCatatanIds = array_map('intval', $catatan->related_catatan_ids ?? [$catatan->id_catatan]);
+            $catatan->dokumen = $dokumenRevisiList->filter(function ($dokumen) use ($relatedCatatanIds) {
+                return in_array((int) $dokumen->id_catatan, $relatedCatatanIds, true);
+            })->values();
         }
 
-        // Hitung statistik dokumen sesuai
-        $totalDokumenDiterima = $dokumenRevisiList->count();
-        $dokumenSesuaiCount = $dokumenRevisiList->where('status_dokumen_revisi', 'Sudah Diperiksa')->count();
-        if ($dokumenSesuaiCount === 0 && $totalDokumenDiterima > 0) {
-            $dokumenSesuaiCount = min(2, $totalDokumenDiterima);
-        }
+        $catatanAktifIds = $catatanSebelumnya->flatMap(function ($catatan) {
+            return $catatan->related_catatan_ids ?? [$catatan->id_catatan];
+        })->map(function ($idCatatan) {
+            return (int) $idCatatan;
+        })->unique()->values()->all();
+        $dokumenUntukPemeriksaan = $dokumenRevisiList->filter(function ($dokumen) use ($catatanAktifIds) {
+            return in_array((int) $dokumen->id_catatan, $catatanAktifIds, true);
+        });
+
+        $totalDokumenDiterima = $dokumenUntukPemeriksaan->count();
+        $dokumenSesuaiCount = $dokumenUntukPemeriksaan
+            ->where('status_dokumen_revisi', 'Sudah Diperiksa')
+            ->count();
 
         // Tanggal revisi terakhir diterima
         $tanggalRevisiDiterima = $dokumenRevisiList->max('tanggal_unggah') ?? Carbon::today();
@@ -249,7 +329,7 @@ class AuditorPemeriksaanUlangController extends Controller
             'user' => $user,
             'unreadNotifications' => $unreadNotifications,
             'penugasan' => $penugasan,
-            'firstProduk' => $firstProduk,
+            'produkList' => $produkList,
             'pemeriksaanAwal' => $pemeriksaanAwal,
             'pemeriksaanUlang' => $pemeriksaanUlang,
             'checklists' => $checklists,
@@ -285,8 +365,28 @@ class AuditorPemeriksaanUlangController extends Controller
                 ->with('error', 'Data pemeriksaan ulang belum ditemukan.');
         }
 
+        $catatanSebelumnya = $this->getPreviousCatatan(
+            $penugasan->id_penugasan,
+            $pemeriksaanUlang->putaran_ke
+        );
+        $findingResults = $request->input('hasil_temuan', []);
+        $findingValidationError = $this->validateFindingResults(
+            $findingResults,
+            $catatanSebelumnya,
+            false
+        );
+
+        if ($findingValidationError) {
+            return redirect()->route('auditor.ulang.show', $penugasan->id_penugasan)
+                ->withInput()
+                ->with('finding_review_error', $findingValidationError);
+        }
+        $findingResults = array_filter($findingResults, function ($result) {
+            return $result !== '';
+        });
+
         try {
-            DB::transaction(function () use ($request, $pemeriksaanUlang) {
+            DB::transaction(function () use ($request, $pemeriksaanUlang, $findingResults, $catatanSebelumnya) {
                 $hasil = $request->input('hasil_pemeriksaan', 'Tidak Sesuai');
                 $catatan = $request->input('catatan_pemeriksaan');
 
@@ -309,6 +409,8 @@ class AuditorPemeriksaanUlangController extends Controller
                             ->update(['hasil' => $hasilCheck]);
                     }
                 }
+
+                $this->persistFindingResults($findingResults, $catatanSebelumnya);
             });
 
             return redirect()->route('auditor.ulang.show', $penugasan->id_penugasan)
@@ -347,6 +449,23 @@ class AuditorPemeriksaanUlangController extends Controller
         $hasil = $request->input('hasil_pemeriksaan', 'Tidak Sesuai');
         $catatanPemeriksaan = trim($request->input('catatan_pemeriksaan', ''));
         $catatanTambahan = trim($request->input('catatan_perbaikan_tambahan', ''));
+        $catatanSebelumnya = $this->getPreviousCatatan(
+            $penugasan->id_penugasan,
+            $pemeriksaanUlang->putaran_ke
+        );
+        $findingResults = $request->input('hasil_temuan', []);
+        $findingValidationError = $this->validateFindingResults(
+            $findingResults,
+            $catatanSebelumnya,
+            $catatanSebelumnya->isNotEmpty(),
+            $hasil
+        );
+
+        if ($findingValidationError) {
+            return redirect()->route('auditor.ulang.show', $penugasan->id_penugasan)
+                ->withInput()
+                ->with('finding_review_error', $findingValidationError);
+        }
 
         // Validasi: Catatan perbaikan tambahan wajib diisi bila hasil Belum Sesuai (Tidak Sesuai)
         if ($hasil === 'Tidak Sesuai' && empty($catatanTambahan)) {
@@ -358,7 +477,8 @@ class AuditorPemeriksaanUlangController extends Controller
         try {
             DB::transaction(function () use (
                 $penugasan, $pemeriksaanUlang, $user, $hasil,
-                $catatanPemeriksaan, $catatanTambahan, $request
+                $catatanPemeriksaan, $catatanTambahan, $request, $findingResults,
+                $catatanSebelumnya
             ) {
                 // 1. Simpan pemeriksaan dengan status 'Final'
                 DB::table('pemeriksaan')
@@ -382,6 +502,8 @@ class AuditorPemeriksaanUlangController extends Controller
                         ->where('id_checklist', $item->id_checklist)
                         ->update(['hasil' => $hasilItem]);
                 }
+
+                $this->persistFindingResults($findingResults, $catatanSebelumnya);
 
                 // 3. Insert riwayat_revisi dengan jenis_entri 'Pemeriksaan Ulang'
                 DB::table('riwayat_revisi')->insert([

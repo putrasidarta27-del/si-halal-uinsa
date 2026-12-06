@@ -26,11 +26,16 @@ use Illuminate\Support\Facades\Route;
 
 // Guest routes
 Route::get('/', function () {
-    return redirect()->route('login');
+    return redirect()->route('login.admin');
 });
 
-Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
-Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+Route::get('/login', function () {
+    return redirect()->route('login.admin');
+})->name('login');
+Route::get('/login/admin', [AuthController::class, 'showAdminLoginForm'])->name('login.admin');
+Route::post('/login/admin', [AuthController::class, 'loginAdmin'])->name('login.post');
+Route::get('/login/auditor', [AuthController::class, 'showAuditorLoginForm'])->name('login.auditor');
+Route::post('/login/auditor', [AuthController::class, 'loginAuditor'])->name('login.auditor.post');
 
 Route::get('/daftar', [AuthController::class, 'showRegister'])->name('register');
 Route::post('/daftar', [AuthController::class, 'register'])->name('register.store');
@@ -58,6 +63,9 @@ Route::middleware(['auth', 'role:Admin LPH'])->group(function () {
     // Fitur Dokumen Pengajuan
     Route::get('/admin/dokumen', [DokumenController::class, 'index'])->name('admin.dokumen');
     Route::get('/admin/dokumen/{idPengajuan}', [DokumenController::class, 'show'])->name('admin.dokumen.show');
+    Route::post('/admin/dokumen/{idPengajuan}/tambahkan', [DokumenController::class, 'addRequirement'])->name('admin.dokumen.add');
+    Route::put('/admin/dokumen/{idPengajuan}/nama/{idDokumen}', [DokumenController::class, 'renameRequirement'])->name('admin.dokumen.rename');
+    Route::delete('/admin/dokumen/{idPengajuan}/hapus/{idDokumen}', [DokumenController::class, 'deleteRequirement'])->name('admin.dokumen.delete');
     Route::get('/admin/dokumen/{idPengajuan}/unggah/{idDokumen}', [DokumenController::class, 'uploadForm'])->name('admin.dokumen.upload.form');
     Route::post('/admin/dokumen/{idDokumen}/unggah', [DokumenController::class, 'upload'])->name('admin.dokumen.upload');
     Route::get('/admin/dokumen/{idPengajuan}/perbarui/{idDokumen}', [DokumenController::class, 'updateForm'])->name('admin.dokumen.update.form');
@@ -70,6 +78,7 @@ Route::middleware(['auth', 'role:Admin LPH'])->group(function () {
     // Fitur Verifikasi Pembayaran
     Route::get('/admin/pembayaran', [PembayaranController::class, 'index'])->name('admin.pembayaran');
     Route::get('/admin/pembayaran/{id}', [PembayaranController::class, 'show'])->name('admin.pembayaran.show');
+    Route::put('/admin/pembayaran/{id}', [PembayaranController::class, 'updateDetails'])->name('admin.pembayaran.update');
     Route::post('/admin/pembayaran/{id}/verifikasi', [PembayaranController::class, 'verify'])->name('admin.pembayaran.verify');
     Route::get('/admin/pembayaran/{id}/bukti', [PembayaranController::class, 'previewBukti'])->name('admin.pembayaran.bukti');
 
@@ -78,6 +87,8 @@ Route::middleware(['auth', 'role:Admin LPH'])->group(function () {
     Route::get('/admin/penugasan/{id}', [PenugasanController::class, 'show'])->name('admin.penugasan.show');
     Route::get('/admin/penugasan/{id}/pilih', [PenugasanController::class, 'chooseAuditor'])->name('admin.penugasan.choose');
     Route::post('/admin/penugasan/{id}', [PenugasanController::class, 'store'])->name('admin.penugasan.store');
+    Route::put('/admin/penugasan/{id}/auditor/{assignmentId}', [PenugasanController::class, 'updateAuditor'])->name('admin.penugasan.auditor.update');
+    Route::delete('/admin/penugasan/{id}/auditor/{assignmentId}', [PenugasanController::class, 'deleteAuditor'])->name('admin.penugasan.auditor.delete');
     Route::get('/admin/penugasan/{id}/detail', [PenugasanController::class, 'detailPenugasan'])->name('admin.penugasan.detail');
     Route::post('/admin/penugasan/{id}/kirim-ulang-notifikasi', [PenugasanController::class, 'resendNotification'])->name('admin.penugasan.notifikasi.ulang');
 
@@ -122,6 +133,7 @@ Route::middleware(['auth', 'role:Auditor'])->group(function () {
     // Fitur Penugasan Saya
     Route::get('/auditor/penugasan', [AuditorPenugasanController::class, 'index'])->name('auditor.penugasan');
     Route::get('/auditor/penugasan/{id}', [AuditorPenugasanController::class, 'show'])->name('auditor.penugasan.show');
+    Route::get('/auditor/dokumen/{idDokumen}/file', [AuditorPenugasanController::class, 'serveDocument'])->name('auditor.dokumen.file');
 
     // Fitur Pemeriksaan Audit
     Route::post('/auditor/pemeriksaan/mulai/{id}', [AuditorPemeriksaanController::class, 'start'])->name('auditor.pemeriksaan.mulai');
@@ -130,11 +142,15 @@ Route::middleware(['auth', 'role:Auditor'])->group(function () {
     Route::post('/auditor/pemeriksaan/{id}/selesai', [AuditorPemeriksaanController::class, 'complete'])->name('auditor.pemeriksaan.selesai');
 
     // Fitur Catatan Perbaikan
+    Route::get('/auditor/catatan', [AuditorCatatanController::class, 'index'])->name('auditor.catatan.index');
     Route::get('/auditor/catatan/{id}', [AuditorCatatanController::class, 'show'])->name('auditor.catatan.show');
     Route::post('/auditor/catatan/{id}', [AuditorCatatanController::class, 'store'])->name('auditor.catatan.store');
+    Route::put('/auditor/catatan/{id}/temuan/{idCatatan}', [AuditorCatatanController::class, 'update'])->name('auditor.catatan.update');
+    Route::delete('/auditor/catatan/{id}/temuan/{idCatatan}', [AuditorCatatanController::class, 'destroy'])->name('auditor.catatan.destroy');
 
     // Fitur Dokumen Revisi
     Route::get('/auditor/dokumen-revisi', [AuditorDokumenRevisiController::class, 'index'])->name('auditor.revisi');
+    Route::get('/auditor/dokumen-revisi/{id}/file', [AuditorDokumenRevisiController::class, 'serveDocument'])->name('auditor.revisi.file');
     Route::get('/auditor/dokumen-revisi/{id}', [AuditorDokumenRevisiController::class, 'show'])->name('auditor.revisi.show');
     Route::post('/auditor/dokumen-revisi/{id}', [AuditorDokumenRevisiController::class, 'store'])->name('auditor.revisi.store');
 
