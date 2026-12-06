@@ -23,4 +23,12 @@ class ExampleTest extends TestCase
             ->assertSee('Masuk Auditor')
             ->assertSee('Daftar sebagai Auditor');
     }
+
+    public function test_auditor_registration_number_is_generated_automatically(): void
+    {
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertSee('Dibuat otomatis setelah pendaftaran')
+            ->assertDontSee('name="no_registrasi_auditor"');
+    }
 }

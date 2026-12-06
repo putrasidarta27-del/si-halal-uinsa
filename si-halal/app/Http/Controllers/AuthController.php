@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
@@ -145,7 +146,6 @@ class AuthController extends Controller
             'username' => 'required|string|max:50|unique:users,username',
             'email' => 'required|email|max:100|unique:users,email',
             'no_telepon' => 'required|string|max:20',
-            'no_registrasi_auditor' => 'required|string|max:30',
             'keahlian' => ['required', 'string', 'max:100'],
             'keahlian_lainnya' => ['required_if:keahlian,Lainnya', 'nullable', 'string', 'max:100'],
             'password' => 'required|string|min:8|same:konfirmasi_password',
@@ -158,7 +158,6 @@ class AuthController extends Controller
             'email.email' => 'Format email tidak valid.',
             'email.unique' => 'Email sudah terdaftar.',
             'no_telepon.required' => 'No. telepon wajib diisi.',
-            'no_registrasi_auditor.required' => 'No. registrasi auditor wajib diisi.',
             'keahlian.required' => 'Keahlian wajib dipilih.',
             'keahlian_lainnya.required_if' => 'Keahlian lainnya wajib diisi.',
             'password.required' => 'Password wajib diisi.',
@@ -167,27 +166,42 @@ class AuthController extends Controller
             'konfirmasi_password.required' => 'Konfirmasi password wajib diisi.',
         ]);
 
-        // HANYA untuk peran 'Auditor' (peran diisi server, JANGAN dari input)
-        // Simpan dengan password_hash (bcrypt), status_aktif = 0, status_verifikasi = 'Menunggu', kode_auditor NULL
-        User::create([
-            'nama' => trim($request->input('nama')),
-            'username' => trim($request->input('username')),
-            'email' => trim($request->input('email')),
-            'password_hash' => Hash::make($request->input('password')),
-            'role' => 'Auditor',
-            'no_telepon' => trim($request->input('no_telepon')),
-            'kode_auditor' => null,
-            'no_registrasi_auditor' => trim($request->input('no_registrasi_auditor')),
-            'keahlian' => trim($request->input('keahlian')) === 'Lainnya'
-                ? trim($request->input('keahlian_lainnya'))
-                : trim($request->input('keahlian')),
-            'ketersediaan' => 'Tersedia',
-            'status_aktif' => 0,
-            'status_verifikasi' => 'Menunggu',
-        ]);
+        $nomorRegistrasiAuditor = DB::transaction(function () use ($request) {
+            $auditor = User::create([
+                'nama' => trim($request->input('nama')),
+                'username' => trim($request->input('username')),
+                'email' => trim($request->input('email')),
+                'password_hash' => Hash::make($request->input('password')),
+                'role' => 'Auditor',
+                'no_telepon' => trim($request->input('no_telepon')),
+                'kode_auditor' => null,
+                'no_registrasi_auditor' => null,
+                'keahlian' => trim($request->input('keahlian')) === 'Lainnya'
+                    ? trim($request->input('keahlian_lainnya'))
+                    : trim($request->input('keahlian')),
+                'ketersediaan' => 'Tersedia',
+                'status_aktif' => 0,
+                'status_verifikasi' => 'Menunggu',
+            ]);
+
+            $sequence = (int) $auditor->id_user;
+            do {
+                $nomorRegistrasi = sprintf('AUD-%s-%04d', now()->format('Y'), $sequence++);
+            } while (DB::table('users')
+                ->where('no_registrasi_auditor', $nomorRegistrasi)
+                ->where('id_user', '!=', $auditor->id_user)
+                ->exists());
+
+            $auditor->no_registrasi_auditor = $nomorRegistrasi;
+            $auditor->save();
+
+            return $nomorRegistrasi;
+        });
 
         // Tampilkan view sukses 01.2
-        return redirect()->route('register')->with('registered', true);
+        return redirect()->route('register')
+            ->with('registered', true)
+            ->with('no_registrasi_auditor', $nomorRegistrasiAuditor);
     }
 
     /**

@@ -40,7 +40,7 @@ CREATE TABLE users (
   role                  ENUM('Admin LPH','Auditor') NOT NULL,
   no_telepon            VARCHAR(20),
   kode_auditor          VARCHAR(20)  NULL UNIQUE COMMENT 'khusus Auditor, mis. AUD-001',
-  no_registrasi_auditor VARCHAR(30)  NULL COMMENT 'khusus Auditor, mis. AH-2024-018',
+  no_registrasi_auditor VARCHAR(30)  NULL COMMENT 'khusus Auditor, dibuat otomatis, mis. AUD-2026-0042',
   keahlian              VARCHAR(100) NULL COMMENT 'khusus Auditor, mis. Teknologi pangan',
   ketersediaan          ENUM('Tersedia','Tidak Tersedia') NULL COMMENT 'khusus Auditor',
   status_aktif          TINYINT(1) NOT NULL DEFAULT 1,

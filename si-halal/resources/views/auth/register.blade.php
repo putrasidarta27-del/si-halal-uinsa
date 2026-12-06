@@ -455,6 +455,11 @@
                         <p class="success-desc">
                             Anda dapat masuk setelah akun diaktifkan. Silakan menunggu proses verifikasi data oleh Admin LPH.
                         </p>
+                        @if (session('no_registrasi_auditor'))
+                            <div style="margin: 0 0 20px; padding: 12px; border: 1px solid #D5DFD8; border-radius: 8px; background: #F7FAF8; color: #203B2E; font-size: 13px;">
+                                No. registrasi auditor Anda: <strong>{{ session('no_registrasi_auditor') }}</strong>
+                            </div>
+                        @endif
 
                         <a href="{{ route('login.auditor') }}" class="btn-submit" style="text-decoration: none;">
                             Kembali ke Halaman Masuk
@@ -551,18 +556,10 @@
                             <!-- No. Registrasi Auditor -->
                             <div class="form-group">
                                 <label for="no_registrasi_auditor" class="form-label">No. registrasi auditor</label>
-                                <input 
-                                    type="text" 
-                                    id="no_registrasi_auditor" 
-                                    name="no_registrasi_auditor" 
-                                    class="form-input {{ $errors->has('no_registrasi_auditor') ? 'is-invalid' : '' }}" 
-                                    placeholder="Contoh: AUD-2026-0042" 
-                                    value="{{ old('no_registrasi_auditor') }}" 
-                                    required
-                                >
-                                @if ($errors->has('no_registrasi_auditor'))
-                                    <span class="field-error-text">{{ $errors->first('no_registrasi_auditor') }}</span>
-                                @endif
+                                <div class="form-input" aria-live="polite" style="display: flex; align-items: center; color: #6A7C70; background: #F7FAF8;">
+                                    Dibuat otomatis setelah pendaftaran
+                                </div>
+                                <span style="font-size: 11px; color: #6A7C70;">Nomor unik akan ditampilkan setelah Anda mendaftar.</span>
                             </div>
 
                             <!-- Keahlian -->
