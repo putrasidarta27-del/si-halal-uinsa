@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ApplicationDuplicateDetector;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PengajuanController extends Controller
 {
@@ -111,6 +115,54 @@ class PengajuanController extends Controller
             'status' => $status,
             'totalCount' => $totalCount,
         ]);
+    }
+
+    private function findDuplicateProduct(array $identity, $exceptApplicationId = null)
+    {
+        $query = DB::table('pengajuan')
+            ->join('pelaku_usaha', 'pengajuan.id_pelaku_usaha', '=', 'pelaku_usaha.id_pelaku_usaha')
+            ->join('produk', 'pengajuan.id_pengajuan', '=', 'produk.id_pengajuan')
+            ->where(function ($ownerQuery) use ($identity) {
+                $ownerQuery->whereRaw('LOWER(TRIM(pelaku_usaha.nama_usaha)) = ?', [
+                    ApplicationDuplicateDetector::normalize($identity['nama_usaha']),
+                ]);
+                if (!empty($identity['nib'])) {
+                    $ownerQuery->orWhere('pelaku_usaha.nib', trim($identity['nib']));
+                }
+            })
+            ->select(
+                'pengajuan.id_pengajuan',
+                'pengajuan.nomor_pengajuan',
+                'pelaku_usaha.nama_usaha',
+                'pelaku_usaha.nama_penanggung_jawab',
+                'pelaku_usaha.nib',
+                'produk.nama_produk',
+                'produk.merek_dagang',
+                'produk.varian_produk',
+                'produk.jenis_produk'
+            );
+
+        if ($exceptApplicationId !== null) {
+            $query->where('pengajuan.id_pengajuan', '!=', $exceptApplicationId);
+        }
+
+        foreach ($query->get() as $existing) {
+            if (ApplicationDuplicateDetector::matches($identity, $existing)) {
+                return $existing;
+            }
+        }
+
+        return null;
+    }
+
+    private function rejectDuplicateProduct(array $identity, $exceptApplicationId = null): void
+    {
+        $duplicate = $this->findDuplicateProduct($identity, $exceptApplicationId);
+        if ($duplicate) {
+            throw ValidationException::withMessages([
+                'nama_produk' => "Produk dengan pemilik yang sama sudah terdaftar pada pengajuan {$duplicate->nomor_pengajuan}. Pemilik yang sama tetap dapat mengajukan produk yang berbeda.",
+            ]);
+        }
     }
 
     /**
@@ -315,6 +367,16 @@ class PengajuanController extends Controller
 
         // 3. Simpan dalam satu database transaction
         $idPengajuan = DB::transaction(function () use ($request, $finalKotaProvinsi, $finalJenisUsaha, $finalJenisProduk, $finalKemasan) {
+            $this->rejectDuplicateProduct([
+                'nama_usaha' => $request->nama_usaha,
+                'nama_penanggung_jawab' => $request->nama_penanggung_jawab,
+                'nib' => $request->nib,
+                'nama_produk' => $request->nama_produk,
+                'merek_dagang' => $request->merek_dagang,
+                'varian_produk' => $request->varian_produk,
+                'jenis_produk' => $finalJenisProduk,
+            ]);
+
             // Hitung nomor pengajuan unik terbesar
             $latestNomor = DB::table('pengajuan')
                 ->where('nomor_pengajuan', 'LIKE', 'REG-2026-%')
@@ -555,7 +617,27 @@ class PengajuanController extends Controller
             $finalKemasan = $request->input('kemasan_jenis');
         }
 
-        DB::transaction(function () use ($request, $pengajuan, $finalKotaProvinsi, $finalJenisUsaha, $finalJenisProduk, $finalKemasan) {
+        DB::transaction(function () use ($request, $pengajuan, $finalKotaProvinsi, $finalJenisUsaha, $finalJenisProduk, $finalKemasan, $pelaku, $produk) {
+            $identityChanged = ApplicationDuplicateDetector::normalize($request->nama_usaha) !== ApplicationDuplicateDetector::normalize($pelaku->nama_usaha ?? '')
+                || ApplicationDuplicateDetector::normalize($request->nama_penanggung_jawab) !== ApplicationDuplicateDetector::normalize($pelaku->nama_penanggung_jawab ?? '')
+                || ApplicationDuplicateDetector::normalize($request->nib) !== ApplicationDuplicateDetector::normalize($pelaku->nib ?? '')
+                || ApplicationDuplicateDetector::normalize($request->nama_produk) !== ApplicationDuplicateDetector::normalize($produk->nama_produk ?? '')
+                || ApplicationDuplicateDetector::normalize($request->merek_dagang) !== ApplicationDuplicateDetector::normalize($produk->merek_dagang ?? '')
+                || ApplicationDuplicateDetector::normalize($request->varian_produk) !== ApplicationDuplicateDetector::normalize($produk->varian_produk ?? '')
+                || ApplicationDuplicateDetector::normalize($finalJenisProduk) !== ApplicationDuplicateDetector::normalize($produk->jenis_produk ?? '');
+
+            if ($identityChanged) {
+                $this->rejectDuplicateProduct([
+                    'nama_usaha' => $request->nama_usaha,
+                    'nama_penanggung_jawab' => $request->nama_penanggung_jawab,
+                    'nib' => $request->nib,
+                    'nama_produk' => $request->nama_produk,
+                    'merek_dagang' => $request->merek_dagang,
+                    'varian_produk' => $request->varian_produk,
+                    'jenis_produk' => $finalJenisProduk,
+                ], $pengajuan->id_pengajuan);
+            }
+
             // 1. Update pelaku_usaha
             DB::table('pelaku_usaha')->where('id_pelaku_usaha', $pengajuan->id_pelaku_usaha)->update([
                 'nama_usaha' => $request->nama_usaha,
@@ -652,6 +734,77 @@ class PengajuanController extends Controller
 
         return redirect()->route('admin.pengajuan.success', $id)
             ->with('status_saved', 'updated');
+    }
+
+    public function destroy($id)
+    {
+        $result = DB::transaction(function () use ($id) {
+            $pengajuan = DB::table('pengajuan')
+                ->where('id_pengajuan', $id)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$pengajuan) {
+                return ['error' => 'Data pengajuan tidak ditemukan.'];
+            }
+
+            if ($pengajuan->sumber_data !== 'Manual' || $pengajuan->status_pengajuan !== 'Menunggu Verifikasi') {
+                return ['error' => 'Hanya pengajuan manual yang belum diproses yang dapat dihapus.'];
+            }
+
+            $relatedProcess = DB::table('penugasan')->where('id_pengajuan', $id)->exists()
+                || DB::table('dokumen_revisi')->where('id_pengajuan', $id)->exists()
+                || DB::table('riwayat_revisi')->where('id_pengajuan', $id)->exists()
+                || DB::table('riwayat_status')->where('id_pengajuan', $id)->exists()
+                || DB::table('laporan')->where('id_pengajuan', $id)->exists();
+            if ($relatedProcess) {
+                return ['error' => 'Pengajuan tidak dapat dihapus karena sudah memiliki penugasan atau riwayat proses.'];
+            }
+
+            $payment = DB::table('pembayaran')->where('id_pengajuan', $id)->first();
+            if ($payment && ($payment->status_pembayaran !== 'Belum Terverifikasi' || !empty($payment->tanggal_verifikasi))) {
+                return ['error' => 'Pengajuan tidak dapat dihapus karena pembayarannya sudah diverifikasi.'];
+            }
+
+            $pathsToDelete = DB::table('dokumen')
+                ->where('id_pengajuan', $id)
+                ->whereNotNull('path_file')
+                ->pluck('path_file')
+                ->all();
+            if ($payment && !empty($payment->path_file_bukti)) {
+                $pathsToDelete[] = $payment->path_file_bukti;
+            }
+
+            DB::table('notifikasi')->where('id_pengajuan', $id)->delete();
+            DB::table('pembayaran')->where('id_pengajuan', $id)->delete();
+            DB::table('pengajuan')->where('id_pengajuan', $id)->delete();
+
+            $otherApplicationsRemain = DB::table('pengajuan')
+                ->where('id_pelaku_usaha', $pengajuan->id_pelaku_usaha)
+                ->exists();
+            if (!$otherApplicationsRemain) {
+                DB::table('pelaku_usaha')
+                    ->where('id_pelaku_usaha', $pengajuan->id_pelaku_usaha)
+                    ->delete();
+            }
+
+            return ['paths' => array_unique($pathsToDelete)];
+        });
+
+        if (isset($result['error'])) {
+            return redirect()->route('admin.pengajuan')->with('error', $result['error']);
+        }
+
+        foreach ($result['paths'] as $path) {
+            if (!Storage::disk('public')->delete($path)) {
+                Log::warning('Berkas pengajuan terhapus tidak dapat dibersihkan dari penyimpanan.', [
+                    'id_pengajuan' => $id,
+                    'path' => $path,
+                ]);
+            }
+        }
+
+        return redirect()->route('admin.pengajuan')->with('success', 'Data pengajuan manual berhasil dihapus.');
     }
 
     /**

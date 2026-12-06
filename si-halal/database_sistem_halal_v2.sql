@@ -135,6 +135,10 @@ CREATE TABLE pembayaran (
   id_user              INT NULL COMMENT 'Admin LPH yang memverifikasi',
   informasi_pembayaran VARCHAR(255) NULL COMMENT 'ringkasan di daftar, mis. Bukti transfer tersedia',
   nominal_tagihan      DECIMAL(12,2) NOT NULL DEFAULT 0,
+  jarak_km             DECIMAL(8,2) NULL DEFAULT NULL,
+  biaya_per_km         DECIMAL(12,2) NULL DEFAULT NULL,
+  biaya_ditetapkan_manual TINYINT(1) NOT NULL DEFAULT 1,
+  catatan_perubahan_tagihan TEXT NULL,
   nominal_pembayaran   DECIMAL(12,2) NULL,
   metode_pembayaran    VARCHAR(50) NULL COMMENT 'mis. Transfer bank manual',
   nama_pengirim        VARCHAR(100) NULL,
@@ -150,6 +154,17 @@ CREATE TABLE pembayaran (
   tanggal_verifikasi   DATETIME NULL COMMENT 'waktu pemeriksaan/verifikasi terakhir',
   CONSTRAINT fk_bayar_pengajuan FOREIGN KEY (id_pengajuan) REFERENCES pengajuan(id_pengajuan) ON DELETE CASCADE,
   CONSTRAINT fk_bayar_user FOREIGN KEY (id_user) REFERENCES users(id_user)
+) ENGINE=InnoDB;
+
+CREATE TABLE tarif_pembayaran (
+  id_tarif       INT AUTO_INCREMENT PRIMARY KEY,
+  skala_usaha    VARCHAR(30) NOT NULL,
+  nominal_dasar  DECIMAL(12,2) NOT NULL DEFAULT 0,
+  biaya_per_km   DECIMAL(12,2) NOT NULL DEFAULT 0,
+  updated_by     INT NULL,
+  created_at     TIMESTAMP NULL DEFAULT NULL,
+  updated_at     TIMESTAMP NULL DEFAULT NULL,
+  UNIQUE KEY uq_tarif_skala (skala_usaha)
 ) ENGINE=InnoDB;
 
 CREATE TABLE penugasan (

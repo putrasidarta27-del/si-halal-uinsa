@@ -279,6 +279,11 @@
                 {{ session('success') }}
             </div>
         @endif
+        @if ($errors->any())
+            <div role="alert" style="background-color: #FEF2F2; border: 1px solid #F87171; color: #991B1B; padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; font-size: 12px;">
+                {{ $errors->first() }}
+            </div>
+        @endif
 
         <!-- 3 Stat Cards Top (Frame 07) -->
         <div class="stats-grid-3">
@@ -305,6 +310,66 @@
                     <div class="stat-penugasan-sub">{{ $statAuditorTersedia }} tersedia untuk penugasan baru</div>
                 </div>
             </div>
+        </div>
+
+        <div class="card" style="padding: 20px; margin-bottom: 20px;">
+            <div class="card-header-clean" style="padding: 0 0 12px; margin-bottom: 12px;">
+                <div class="card-title-group">
+                    <h3 style="font-size: 14px; font-weight: 600; color: #203B2E;">Daftar Auditor</h3>
+                    <p style="font-size: 11px; color: #7B8B7F; margin-top: 3px;">Atur ketersediaan auditor untuk menerima penugasan baru.</p>
+                </div>
+                <span style="font-size: 11px; color: #6A7C70;">{{ $auditorList->count() }} auditor aktif</span>
+            </div>
+            @if ($auditorList->isEmpty())
+                <div style="padding: 16px; border: 1px solid #E3EAE5; border-radius: 8px; color: #6A7C70; font-size: 12px;">
+                    Belum ada auditor aktif yang disetujui.
+                </div>
+            @else
+                <div class="table-container">
+                    <table class="clean-table">
+                        <thead>
+                            <tr>
+                                <th style="padding-left: 12px;">Auditor</th>
+                                <th>Keahlian</th>
+                                <th>Beban aktif</th>
+                                <th>Status</th>
+                                <th style="padding-right: 12px;">Ubah ketersediaan</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($auditorList as $auditor)
+                                @php $statusKetersediaan = $auditor->ketersediaan ?? 'Tersedia'; @endphp
+                                <tr>
+                                    <td style="padding-left: 12px;">
+                                        <div style="font-size: 12px; font-weight: 600; color: #203B2E;">{{ $auditor->nama }}</div>
+                                        <div style="font-size: 10px; color: #7B8B7F; margin-top: 3px;">
+                                            {{ $auditor->kode_auditor ?? 'AUD-' . str_pad($auditor->id_user, 3, '0', STR_PAD_LEFT) }} · {{ $auditor->email }}
+                                        </div>
+                                    </td>
+                                    <td style="font-size: 11px; color: #4A5B50;">{{ $auditor->keahlian ?: '-' }}</td>
+                                    <td style="font-size: 11px; color: #4A5B50;">{{ $auditor->beban_tugas_aktif }}</td>
+                                    <td>
+                                        <span style="display: inline-block; padding: 3px 8px; border-radius: 5px; font-size: 10px; font-weight: 600; background: {{ $statusKetersediaan === 'Tersedia' ? '#EDF5EE' : '#FEF2F2' }}; color: {{ $statusKetersediaan === 'Tersedia' ? '#17603A' : '#991B1B' }};">
+                                            {{ $statusKetersediaan }}
+                                        </span>
+                                    </td>
+                                    <td style="padding-right: 12px;">
+                                        <form action="{{ route('admin.penugasan.auditor.availability', $auditor->id_user) }}" method="POST" style="display: flex; align-items: center; gap: 8px; min-width: 220px;">
+                                            @csrf
+                                            @method('PUT')
+                                            <select name="ketersediaan" aria-label="Status ketersediaan {{ $auditor->nama }}" style="min-height: 34px; border: 1px solid #D5DFD8; border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 11px; color: #203B2E; background: #FFFFFF;">
+                                                <option value="Tersedia" {{ $statusKetersediaan === 'Tersedia' ? 'selected' : '' }}>Tersedia</option>
+                                                <option value="Tidak Tersedia" {{ $statusKetersediaan === 'Tidak Tersedia' ? 'selected' : '' }}>Tidak Tersedia</option>
+                                            </select>
+                                            <button type="submit" class="btn-action-secondary" style="padding: 8px 10px; font-size: 10px;">Simpan</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
         </div>
 
         <!-- Main Card: Daftar Pengajuan -->
@@ -779,7 +844,7 @@
                             </p>
                         </div>
                         <span id="selected_counter_badge" style="background-color: #EDF5EE; color: #103F35; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 6px;">
-                            {{ $auditors->isEmpty() ? '0 auditor dipilih' : '1 auditor dipilih' }}
+                            {{ $availableAuditorCount === 0 ? '0 auditor dipilih' : '1 auditor dipilih' }}
                         </span>
                     </div>
 
@@ -789,18 +854,27 @@
                         <!-- Petunjuk Pemilihan Multi-Auditor -->
                         <div style="margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between;">
                             <label style="font-size: 11px; font-weight: 600; color: #203B2E;">
-                                Daftar Auditor Tersedia *
+                                Daftar Auditor *
                             </label>
-                            <span style="font-size: 11px; color: #7B8B7F;">(Centang satu atau lebih)</span>
+                            <span style="font-size: 11px; color: #7B8B7F;">{{ $availableAuditorCount }} tersedia • Centang satu atau lebih</span>
                         </div>
 
                         <!-- Daftar Auditor Checkbox List -->
                         <div style="display: flex; flex-direction: column; gap: 10px; max-height: 380px; overflow-y: auto; padding-right: 4px; margin-bottom: 20px;">
+                            @if ($availableAuditorCount === 0)
+                                <div style="padding: 12px 14px; border: 1px solid #FDE68A; background: #FFFBEB; border-radius: 8px; color: #92400E; font-size: 11px;">
+                                    Belum ada auditor berstatus Tersedia. Ubah statusnya pada bagian Daftar Auditor di halaman Penugasan Auditor.
+                                </div>
+                            @endif
                             @forelse ($auditors as $aud)
                                 @php
-                                    $isSelected = (is_array(old('id_auditor')) && in_array($aud->id_user, old('id_auditor'))) || (!old('id_auditor') && $loop->first);
+                                    $isAvailable = ($aud->ketersediaan ?? 'Tersedia') === 'Tersedia';
+                                    $isSelected = $isAvailable && (
+                                        (is_array(old('id_auditor')) && in_array($aud->id_user, old('id_auditor')))
+                                        || (!old('id_auditor') && $loop->first)
+                                    );
                                 @endphp
-                                <label class="auditor-select-item" id="auditor_item_{{ $aud->id_user }}" style="display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1.5px solid {{ $isSelected ? '#103F35' : '#E3EAE5' }}; background-color: {{ $isSelected ? '#F8FCF9' : '#FFFFFF' }}; border-radius: 8px; cursor: pointer; transition: all 0.15s ease;">
+                                <label class="auditor-select-item" id="auditor_item_{{ $aud->id_user }}" style="display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1.5px solid {{ $isSelected ? '#103F35' : '#E3EAE5' }}; background-color: {{ $isSelected ? '#F8FCF9' : '#FFFFFF' }}; border-radius: 8px; cursor: {{ $isAvailable ? 'pointer' : 'not-allowed' }}; opacity: {{ $isAvailable ? '1' : '0.72' }}; transition: all 0.15s ease;">
                                     <input type="checkbox" name="id_auditor[]" value="{{ $aud->id_user }}"
                                         class="auditor-checkbox"
                                         data-id="{{ $aud->id_user }}"
@@ -812,13 +886,14 @@
                                         data-beban="{{ $aud->beban_tugas_aktif ?? 0 }}"
                                         onchange="handleAuditorCheck(this)"
                                         style="margin-top: 3px; width: 16px; height: 16px; accent-color: #103F35; cursor: pointer;"
+                                        {{ !$isAvailable ? 'disabled' : '' }}
                                         {{ $isSelected ? 'checked' : '' }}>
                                     
                                     <div style="flex: 1;">
                                         <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
                                             <span style="font-size: 13px; font-weight: 700; color: #203B2E;">{{ $aud->nama }}</span>
-                                            <span style="font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 4px; background-color: #EDF5EE; color: #103F35;">
-                                                {{ $aud->ketersediaan ?? 'Tersedia' }}
+                                            <span style="font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 4px; background-color: {{ $isAvailable ? '#EDF5EE' : '#FEF2F2' }}; color: {{ $isAvailable ? '#103F35' : '#991B1B' }};">
+                                                {{ $isAvailable ? 'Tersedia' : 'Tidak Tersedia' }}
                                             </span>
                                         </div>
 
@@ -846,7 +921,7 @@
                         <div id="box_profil_auditor" style="background-color: #F8FAF9; border: 1px solid #E3EAE5; border-radius: 8px; padding: 16px 18px; margin-bottom: 22px;">
                             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
                                 <div style="font-size: 11px; font-weight: 600; color: #7B8B7F;">Auditor yang Dipilih</div>
-                                <span id="summary_count_text" style="font-size: 11px; font-weight: 600; color: #103F35;">{{ $auditors->isEmpty() ? '0 auditor' : '1 auditor' }}</span>
+                                <span id="summary_count_text" style="font-size: 11px; font-weight: 600; color: #103F35;">{{ $availableAuditorCount === 0 ? '0 auditor' : '1 auditor' }}</span>
                             </div>
                             <div id="selected_auditors_chips" style="display: flex; flex-direction: column; gap: 8px;">
                                 <!-- Rendered dynamically by JavaScript -->
@@ -868,7 +943,7 @@
                                 Batal
                             </a>
 
-                            <button type="button" class="btn-action-primary" style="background-color: #103F35; color: #FFFFFF; padding: 10px 24px; border-radius: 6px; font-size: 12px; font-weight: 600; border: none; cursor: pointer;" onclick="openConfirmModal()" {{ $auditors->isEmpty() ? 'disabled' : '' }}>
+                            <button type="button" class="btn-action-primary" style="background-color: #103F35; color: #FFFFFF; padding: 10px 24px; border-radius: 6px; font-size: 12px; font-weight: 600; border: none; cursor: pointer;" onclick="openConfirmModal()" {{ $availableAuditorCount === 0 ? 'disabled' : '' }}>
                                 {{ ($assignedAuditorCount ?? 0) > 0 ? 'Tambah Auditor' : 'Simpan Penugasan' }}
                             </button>
                         </div>
@@ -1143,7 +1218,7 @@
                                     <div>
                                         <div style="font-size: 10px; color: #7B8B7F;">Status auditor</div>
                                         <div style="font-size: 12px; font-weight: 600; color: #203B2E; margin-top: 2px;">
-                                            Aktif
+                                            {{ $tugasItem->ketersediaan ?? 'Tersedia' }}
                                         </div>
                                     </div>
                                     <div>
@@ -1173,7 +1248,7 @@
                                                 <label for="auditor_{{ $tugasItem->id_penugasan }}" style="display: block; font-size: 10px; font-weight: 600; color: #6A7C70; margin-bottom: 4px;">Ganti auditor</label>
                                                 <select id="auditor_{{ $tugasItem->id_penugasan }}" name="id_auditor" required style="width: 100%; min-height: 36px; border: 1px solid #D5DFD8; border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 11px; color: #203B2E; background: #FFFFFF;">
                                                     @foreach ($auditorOptions as $auditorOption)
-                                                        @if ((int) $auditorOption->id_user === (int) $tugasItem->id_auditor_user || ($auditorOption->status_aktif && $auditorOption->status_verifikasi === 'Disetujui' && !in_array((int) $auditorOption->id_user, $auditorsAssignedElsewhere, true)))
+                                                        @if ((int) $auditorOption->id_user === (int) $tugasItem->id_auditor_user || ($auditorOption->status_aktif && $auditorOption->status_verifikasi === 'Disetujui' && ($auditorOption->ketersediaan ?? 'Tersedia') === 'Tersedia' && !in_array((int) $auditorOption->id_user, $auditorsAssignedElsewhere, true)))
                                                             <option value="{{ $auditorOption->id_user }}" {{ (int) $auditorOption->id_user === (int) $tugasItem->id_auditor_user ? 'selected' : '' }}>
                                                                 {{ $auditorOption->nama }}{{ (int) $auditorOption->id_user === (int) $tugasItem->id_auditor_user ? ' (saat ini)' : '' }}
                                                             </option>

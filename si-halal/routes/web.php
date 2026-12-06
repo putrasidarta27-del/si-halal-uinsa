@@ -22,6 +22,7 @@ use App\Http\Controllers\PenugasanController;
 use App\Http\Controllers\PengajuanController;
 use App\Http\Controllers\RiwayatRevisiController;
 use App\Http\Controllers\SinkronisasiController;
+use App\Http\Controllers\TarifPembayaranController;
 use Illuminate\Support\Facades\Route;
 
 // Guest routes
@@ -58,6 +59,7 @@ Route::middleware(['auth', 'role:Admin LPH'])->group(function () {
     Route::get('/admin/pengajuan/{id}/berhasil', [PengajuanController::class, 'success'])->name('admin.pengajuan.success');
     Route::get('/admin/pengajuan/{id}/edit', [PengajuanController::class, 'edit'])->name('admin.pengajuan.edit');
     Route::put('/admin/pengajuan/{id}', [PengajuanController::class, 'update'])->name('admin.pengajuan.update');
+    Route::delete('/admin/pengajuan/{id}', [PengajuanController::class, 'destroy'])->name('admin.pengajuan.destroy');
     Route::get('/admin/pengajuan/{id}', [PengajuanController::class, 'show'])->name('admin.pengajuan.show');
 
     // Fitur Dokumen Pengajuan
@@ -77,6 +79,8 @@ Route::middleware(['auth', 'role:Admin LPH'])->group(function () {
 
     // Fitur Verifikasi Pembayaran
     Route::get('/admin/pembayaran', [PembayaranController::class, 'index'])->name('admin.pembayaran');
+    Route::get('/admin/tarif-pembayaran', [TarifPembayaranController::class, 'index'])->name('admin.tarif-pembayaran');
+    Route::put('/admin/tarif-pembayaran', [TarifPembayaranController::class, 'update'])->name('admin.tarif-pembayaran.update');
     Route::get('/admin/pembayaran/{id}', [PembayaranController::class, 'show'])->name('admin.pembayaran.show');
     Route::put('/admin/pembayaran/{id}', [PembayaranController::class, 'updateDetails'])->name('admin.pembayaran.update');
     Route::post('/admin/pembayaran/{id}/verifikasi', [PembayaranController::class, 'verify'])->name('admin.pembayaran.verify');
@@ -84,6 +88,7 @@ Route::middleware(['auth', 'role:Admin LPH'])->group(function () {
 
     // Fitur Penugasan Auditor
     Route::get('/admin/penugasan', [PenugasanController::class, 'index'])->name('admin.penugasan');
+    Route::put('/admin/penugasan/auditor/{auditorId}/ketersediaan', [PenugasanController::class, 'updateAuditorAvailability'])->name('admin.penugasan.auditor.availability');
     Route::get('/admin/penugasan/{id}', [PenugasanController::class, 'show'])->name('admin.penugasan.show');
     Route::get('/admin/penugasan/{id}/pilih', [PenugasanController::class, 'chooseAuditor'])->name('admin.penugasan.choose');
     Route::post('/admin/penugasan/{id}', [PenugasanController::class, 'store'])->name('admin.penugasan.store');

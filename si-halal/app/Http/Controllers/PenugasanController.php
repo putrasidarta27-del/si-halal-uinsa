@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class PenugasanController extends Controller
@@ -111,13 +112,34 @@ class PenugasanController extends Controller
         $statJumlahAuditor = DB::table('users')
             ->where('role', 'Auditor')
             ->where('status_aktif', 1)
+            ->where('status_verifikasi', 'Disetujui')
             ->count();
 
         $statAuditorTersedia = DB::table('users')
             ->where('role', 'Auditor')
             ->where('status_aktif', 1)
-            ->where('ketersediaan', 'Tersedia')
+            ->where('status_verifikasi', 'Disetujui')
+            ->where(function ($query) {
+                $query->where('ketersediaan', 'Tersedia')
+                    ->orWhereNull('ketersediaan');
+            })
             ->count();
+
+        $auditorList = DB::table('users')
+            ->where('role', 'Auditor')
+            ->where('status_aktif', 1)
+            ->where('status_verifikasi', 'Disetujui')
+            ->select(
+                'id_user',
+                'nama',
+                'email',
+                'kode_auditor',
+                'keahlian',
+                'ketersediaan',
+                DB::raw("(SELECT COUNT(*) FROM penugasan WHERE penugasan.id_auditor = users.id_user AND penugasan.status_penugasan = 'Ditugaskan') as beban_tugas_aktif")
+            )
+            ->orderBy('nama')
+            ->get();
 
         // Pagination
         $page = (int)$request->input('page', 1);
@@ -142,8 +164,35 @@ class PenugasanController extends Controller
             'statSudahDitugaskan' => $statSudahDitugaskan,
             'statJumlahAuditor' => $statJumlahAuditor,
             'statAuditorTersedia' => $statAuditorTersedia,
+            'auditorList' => $auditorList,
             'totalPengajuan' => $allPengajuan->count(),
         ]);
+    }
+
+    public function updateAuditorAvailability(Request $request, $auditorId)
+    {
+        $validated = $request->validate([
+            'ketersediaan' => ['required', Rule::in(['Tersedia', 'Tidak Tersedia'])],
+        ]);
+
+        $auditor = DB::table('users')
+            ->where('id_user', $auditorId)
+            ->where('role', 'Auditor')
+            ->where('status_aktif', 1)
+            ->where('status_verifikasi', 'Disetujui')
+            ->first();
+
+        if (!$auditor) {
+            return redirect()->route('admin.penugasan')
+                ->with('error', 'Auditor aktif yang sudah disetujui tidak ditemukan.');
+        }
+
+        DB::table('users')
+            ->where('id_user', $auditorId)
+            ->update(['ketersediaan' => $validated['ketersediaan']]);
+
+        return redirect()->route('admin.penugasan')
+            ->with('success', 'Status ketersediaan ' . $auditor->nama . ' berhasil diperbarui.');
     }
 
     /**
@@ -225,7 +274,16 @@ class PenugasanController extends Controller
 
                 $auditor->beban_tugas_aktif = $bebanTugas;
                 return $auditor;
-            });
+            })
+            ->sortBy(function ($auditor) {
+                return ($auditor->ketersediaan ?? 'Tersedia') === 'Tersedia' ? 0 : 1;
+            })
+            ->values();
+        $availableAuditorCount = $auditors
+            ->filter(function ($auditor) {
+                return ($auditor->ketersediaan ?? 'Tersedia') === 'Tersedia';
+            })
+            ->count();
 
         return view('admin.penugasan', [
             'viewMode' => 'choose',
@@ -236,6 +294,7 @@ class PenugasanController extends Controller
             'pembayaran' => $pembayaran,
             'produk' => $produk,
             'auditors' => $auditors,
+            'availableAuditorCount' => $availableAuditorCount,
             'assignedAuditorCount' => $existingAuditorIds->count(),
         ]);
     }
@@ -293,6 +352,13 @@ class PenugasanController extends Controller
                 $auditor = DB::table('users')->where('id_user', $audId)->first();
                 if (!$auditor || $auditor->role !== 'Auditor') {
                     throw new \Exception('Pengguna yang dipilih bukan seorang Auditor.');
+                }
+                if (
+                    !$auditor->status_aktif
+                    || $auditor->status_verifikasi !== 'Disetujui'
+                    || ($auditor->ketersediaan ?? 'Tersedia') !== 'Tersedia'
+                ) {
+                    throw new \Exception('Auditor yang dipilih tidak tersedia untuk penugasan baru.');
                 }
 
                 DB::table('penugasan')->insert([
@@ -400,11 +466,15 @@ class PenugasanController extends Controller
                 ->where('role', 'Auditor')
                 ->where('status_aktif', 1)
                 ->where('status_verifikasi', 'Disetujui')
+                ->where(function ($query) {
+                    $query->where('ketersediaan', 'Tersedia')
+                        ->orWhereNull('ketersediaan');
+                })
                 ->first();
 
             if (!$newAuditor) {
                 throw ValidationException::withMessages([
-                    'id_auditor' => 'Auditor pengganti harus aktif dan sudah disetujui.',
+                    'id_auditor' => 'Auditor pengganti harus aktif, disetujui, dan tersedia.',
                 ]);
             }
 
@@ -627,7 +697,7 @@ class PenugasanController extends Controller
 
         $auditorOptions = DB::table('users')
             ->where('role', 'Auditor')
-            ->get(['id_user', 'nama', 'status_aktif', 'status_verifikasi']);
+            ->get(['id_user', 'nama', 'status_aktif', 'status_verifikasi', 'ketersediaan']);
 
         $bebanTugasAuditor = $penugasanList->first()->beban_tugas_aktif ?? 0;
 

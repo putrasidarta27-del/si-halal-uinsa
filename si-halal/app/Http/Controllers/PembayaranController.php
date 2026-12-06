@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\TarifPembayaranCalculator;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PembayaranController extends Controller
 {
@@ -35,11 +37,21 @@ class PembayaranController extends Controller
     {
         $exists = DB::table('pembayaran')->where('id_pengajuan', $idPengajuan)->exists();
         if (!$exists) {
+            $pelaku = DB::table('pengajuan')
+                ->join('pelaku_usaha', 'pengajuan.id_pelaku_usaha', '=', 'pelaku_usaha.id_pelaku_usaha')
+                ->where('pengajuan.id_pengajuan', $idPengajuan)
+                ->select('pelaku_usaha.skala_usaha', 'pelaku_usaha.jenis_usaha')
+                ->first();
+            $tarif = $pelaku ? $this->getConfiguredTariff($pelaku) : null;
+
             DB::table('pembayaran')->insert([
                 'id_pengajuan' => $idPengajuan,
                 'id_user' => null,
                 'informasi_pembayaran' => 'Bukti belum diterima',
-                'nominal_tagihan' => 3000000,
+                'nominal_tagihan' => $tarif ? $tarif->nominal_dasar : 0,
+                'jarak_km' => 0,
+                'biaya_per_km' => $tarif ? $tarif->biaya_per_km : null,
+                'biaya_ditetapkan_manual' => $tarif ? 0 : 1,
                 'nominal_pembayaran' => null,
                 'metode_pembayaran' => 'Transfer bank manual',
                 'nama_pengirim' => null,
@@ -55,6 +67,17 @@ class PembayaranController extends Controller
                 'tanggal_verifikasi' => null,
             ]);
         }
+    }
+
+    protected function getConfiguredTariff($pelaku)
+    {
+        if (empty($pelaku->skala_usaha) || !in_array($pelaku->skala_usaha, config('pilihan.skala_usaha', []), true)) {
+            return null;
+        }
+
+        return DB::table('tarif_pembayaran')
+            ->where('skala_usaha', $pelaku->skala_usaha)
+            ->first();
     }
 
     /**
@@ -148,6 +171,21 @@ class PembayaranController extends Controller
         }
 
         $pelaku = DB::table('pelaku_usaha')->where('id_pelaku_usaha', $pengajuan->id_pelaku_usaha)->first();
+        $produk = DB::table('produk')->where('id_pengajuan', $pengajuan->id_pengajuan)->first();
+        $tarifPembayaran = $this->getConfiguredTariff($pelaku);
+        $jarakKm = (float) ($pembayaran->jarak_km ?? 0);
+        $biayaPerKm = (float) (
+            $tarifPembayaran->biaya_per_km
+            ?? $pembayaran->biaya_per_km
+            ?? TarifPembayaranCalculator::DEFAULT_BIAYA_PER_KM
+        );
+        $nominalDasar = (float) ($tarifPembayaran->nominal_dasar ?? 0);
+        $nominalOtomatis = $tarifPembayaran
+            ? TarifPembayaranCalculator::calculate($nominalDasar, $jarakKm, $biayaPerKm)
+            : null;
+        $nominalTagihanTampilan = empty($pembayaran->biaya_ditetapkan_manual) && $nominalOtomatis !== null
+            ? $nominalOtomatis
+            : $pembayaran->nominal_tagihan;
 
         // Cari data petugas verifikasi jika ada
         $petugasVerifikasi = null;
@@ -162,6 +200,12 @@ class PembayaranController extends Controller
             'pembayaran' => $pembayaran,
             'pengajuan' => $pengajuan,
             'pelaku' => $pelaku,
+            'produk' => $produk,
+            'tarifPembayaran' => $tarifPembayaran,
+            'biayaPerKm' => $biayaPerKm,
+            'nominalDasar' => $nominalDasar,
+            'nominalOtomatis' => $nominalOtomatis,
+            'nominalTagihanTampilan' => $nominalTagihanTampilan,
             'petugasVerifikasi' => $petugasVerifikasi,
         ]);
     }
@@ -173,6 +217,9 @@ class PembayaranController extends Controller
     {
         $validated = $request->validate([
             'nominal_tagihan' => ['required', 'numeric', 'min:0', 'max:9999999999.99'],
+            'jarak_km' => ['required', 'numeric', 'min:0', 'max:999999.99'],
+            'gunakan_tarif_otomatis' => ['nullable', 'boolean'],
+            'catatan_perubahan_tagihan' => ['nullable', 'string', 'max:1000'],
             'nominal_pembayaran' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
             'metode_pembayaran' => ['required', 'string', 'max:50'],
             'nama_pengirim' => ['nullable', 'string', 'max:100'],
@@ -182,6 +229,9 @@ class PembayaranController extends Controller
             'nominal_tagihan.required' => 'Nominal tagihan wajib diisi.',
             'nominal_tagihan.numeric' => 'Nominal tagihan harus berupa angka.',
             'nominal_tagihan.max' => 'Nominal tagihan melebihi batas maksimum.',
+            'jarak_km.required' => 'Jarak lokasi produksi wajib diisi; gunakan 0 jika tidak ada biaya jarak.',
+            'jarak_km.numeric' => 'Jarak lokasi produksi harus berupa angka dalam kilometer.',
+            'jarak_km.min' => 'Jarak lokasi produksi tidak boleh negatif.',
             'nominal_pembayaran.numeric' => 'Nominal pembayaran harus berupa angka.',
             'metode_pembayaran.required' => 'Metode pembayaran wajib diisi.',
             'tanggal_pembayaran.date' => 'Tanggal pembayaran tidak valid.',
@@ -198,8 +248,47 @@ class PembayaranController extends Controller
             return redirect()->route('admin.pembayaran')->with('error', 'Data pembayaran tidak ditemukan.');
         }
 
+        $pengajuan = DB::table('pengajuan')->where('id_pengajuan', $target->id_pengajuan)->first();
+        $pelaku = DB::table('pelaku_usaha')->where('id_pelaku_usaha', $pengajuan->id_pelaku_usaha)->first();
+        $tarif = $this->getConfiguredTariff($pelaku);
+        $gunakanTarifOtomatis = $request->boolean('gunakan_tarif_otomatis');
+        if ($gunakanTarifOtomatis && !$tarif) {
+            throw ValidationException::withMessages([
+                'gunakan_tarif_otomatis' => 'Atur tarif dasar untuk skala usaha ini sebelum menggunakan hitungan otomatis.',
+            ]);
+        }
+
+        $biayaPerKm = (float) (
+            $tarif->biaya_per_km
+            ?? $target->biaya_per_km
+            ?? TarifPembayaranCalculator::DEFAULT_BIAYA_PER_KM
+        );
+        $nominalOtomatis = $tarif
+            ? TarifPembayaranCalculator::calculate(
+                $tarif->nominal_dasar,
+                $validated['jarak_km'],
+                $biayaPerKm
+            )
+            : null;
+        if (
+            !$gunakanTarifOtomatis
+            && $nominalOtomatis !== null
+            && abs((float) $validated['nominal_tagihan'] - $nominalOtomatis) >= 0.01
+            && empty(trim($validated['catatan_perubahan_tagihan'] ?? ''))
+        ) {
+            throw ValidationException::withMessages([
+                'catatan_perubahan_tagihan' => 'Catatan wajib diisi jika nominal tagihan diubah dari hasil perhitungan otomatis.',
+            ]);
+        }
+
         $data = [
-            'nominal_tagihan' => $validated['nominal_tagihan'],
+            'nominal_tagihan' => $gunakanTarifOtomatis ? $nominalOtomatis : $validated['nominal_tagihan'],
+            'jarak_km' => $validated['jarak_km'],
+            'biaya_per_km' => $tarif ? $biayaPerKm : null,
+            'biaya_ditetapkan_manual' => $gunakanTarifOtomatis ? 0 : 1,
+            'catatan_perubahan_tagihan' => isset($validated['catatan_perubahan_tagihan'])
+                ? trim($validated['catatan_perubahan_tagihan'])
+                : null,
             'nominal_pembayaran' => $validated['nominal_pembayaran'] ?? null,
             'metode_pembayaran' => trim($validated['metode_pembayaran']),
             'nama_pengirim' => isset($validated['nama_pengirim']) ? trim($validated['nama_pengirim']) : null,

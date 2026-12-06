@@ -594,7 +594,7 @@
                             <th>Nama Produk</th>
                             <th style="width: 140px;">Tanggal Pengajuan</th>
                             <th style="width: 170px;">Status Pengajuan</th>
-                            <th style="padding-right: 20px; width: 150px;">Aksi</th>
+                            <th style="padding-right: 20px; width: 230px;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -636,6 +636,13 @@
                                         <a href="{{ route('admin.pengajuan.edit', $p->id_pengajuan) }}" class="btn-table-edit">
                                             Edit
                                         </a>
+                                        @if ($p->sumber_data === 'Manual' && $p->status_pengajuan === 'Menunggu Verifikasi')
+                                            <form action="{{ route('admin.pengajuan.destroy', $p->id_pengajuan) }}" method="POST" style="margin: 0;" onclick="event.stopPropagation();" onsubmit="return confirm('Hapus pengajuan manual ini? Data pembayaran dan dokumen terkait juga akan dihapus.');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn-table-edit" style="border-color: #FECACA; color: #B91C1C;">Hapus</button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>

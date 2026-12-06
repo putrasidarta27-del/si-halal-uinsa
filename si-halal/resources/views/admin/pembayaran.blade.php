@@ -195,6 +195,21 @@
         outline: 2px solid rgba(16, 63, 53, 0.16);
         border-color: #103F35;
     }
+    .payment-edit-field textarea {
+        width: 100%;
+        border: 1px solid #D5DFD8;
+        border-radius: 6px;
+        padding: 9px 11px;
+        font-family: inherit;
+        font-size: 12px;
+        color: #203B2E;
+        background: #FFFFFF;
+        resize: vertical;
+    }
+    .payment-edit-field textarea:focus {
+        outline: 2px solid rgba(16, 63, 53, 0.16);
+        border-color: #103F35;
+    }
     .btn-payment-save {
         background: #103F35;
         color: #FFFFFF;
@@ -356,6 +371,9 @@
                 <h2>Verifikasi Pembayaran</h2>
                 <p>Kelola dan periksa status pembayaran pengajuan sertifikasi halal.</p>
             </div>
+            <a href="{{ route('admin.tarif-pembayaran') }}" class="btn-action-secondary" style="padding: 9px 14px; text-decoration: none;">
+                Atur Tarif
+            </a>
         </div>
 
         @if (session('error'))
@@ -651,6 +669,12 @@
                     <div style="background-color: #F8FAF9; border: 1px solid #E3EAE5; border-radius: 8px; padding: 16px 20px; margin-bottom: 24px;">
                         <div style="font-size: 12px; font-weight: 600; color: #103F35;">{{ $pengajuan->nomor_pengajuan }}</div>
                         <div style="font-size: 15px; font-weight: 600; color: #203B2E; margin-top: 2px;">{{ $pelaku->nama_usaha }}</div>
+                        <div style="font-size: 11px; color: #6A7C70; margin-top: 6px;">
+                            Skala: {{ $pelaku->skala_usaha ?: 'Belum dipilih' }} • Jenis usaha: {{ $pelaku->jenis_usaha ?: 'Belum dipilih' }}
+                        </div>
+                        <div style="font-size: 11px; color: #6A7C70; margin-top: 4px;">
+                            Lokasi produksi: {{ $produk->lokasi_produksi ?? $pelaku->alamat ?? 'Belum tersedia' }}
+                        </div>
                     </div>
 
                     <!-- 2-Column Detail Grid -->
@@ -672,7 +696,7 @@
                         <div>
                             <div style="font-size: 11px; color: #7B8B7F;">Nominal tagihan</div>
                             <div style="font-size: 13px; font-weight: 600; color: #203B2E; margin-top: 3px;">
-                                Rp{{ number_format($pembayaran->nominal_tagihan, 0, ',', '.') }}
+                                Rp{{ number_format($nominalTagihanTampilan, 0, ',', '.') }}
                             </div>
                         </div>
 
@@ -727,7 +751,10 @@
                         @method('PUT')
                         <input type="hidden" name="form_action" value="payment_details">
                         <h4 style="font-size: 13px; font-weight: 600; color: #203B2E;">Ubah informasi pembayaran</h4>
-                        <p style="font-size: 11px; color: #6A7C70; margin-top: 4px;">Data pembayaran dicatat secara manual oleh admin. Berkas JPG, PNG, atau PDF (maksimal 5 MB).</p>
+                        <p style="font-size: 11px; color: #6A7C70; margin-top: 4px;">
+                            Tarif otomatis mengikuti skala usaha dan pengaturan tarif per km; nominal tetap bisa diedit. Jarak produksi dapat diisi di sini. Berkas JPG, PNG, atau PDF (maksimal 5 MB).
+                            <a href="{{ route('admin.tarif-pembayaran') }}" style="color: #103F35; font-weight: 600;">Atur tarif</a>
+                        </p>
 
                         @if ($errors->any() && old('form_action') === 'payment_details')
                             <div role="alert" style="background: #FEF2F2; border: 1px solid #FCA5A5; color: #991B1B; padding: 10px 12px; border-radius: 6px; margin-top: 14px; font-size: 11px;">
@@ -743,14 +770,60 @@
                             </div>
                         @endif
 
+                        @php
+                            $nominalTagihanInput = old('nominal_tagihan', $nominalTagihanTampilan);
+                            $nominalPembayaranInput = old('nominal_pembayaran', $pembayaran->nominal_pembayaran);
+                            $otomatisDefault = $tarifPembayaran
+                                && (empty($pembayaran->biaya_ditetapkan_manual) || empty($pembayaran->catatan_perubahan_tagihan));
+                            $otomatisDipilih = old('gunakan_tarif_otomatis', $otomatisDefault ? '1' : '0') === '1';
+                        @endphp
                         <div class="payment-edit-grid">
                             <div class="payment-edit-field">
-                                <label for="nominal_tagihan">Nominal tagihan (Rp)</label>
-                                <input id="nominal_tagihan" name="nominal_tagihan" type="number" min="0" step="0.01" value="{{ old('nominal_tagihan', $pembayaran->nominal_tagihan) }}" required>
+                                <label for="nominal_tagihan_display">Nominal tagihan (Rp)</label>
+                                <input id="nominal_tagihan_display" type="text" inputmode="numeric" autocomplete="off" maxlength="13" required
+                                    value="{{ is_numeric($nominalTagihanInput) ? number_format((float) $nominalTagihanInput, 0, ',', '.') : '' }}"
+                                    aria-label="Nominal tagihan dalam rupiah">
+                                <input id="nominal_tagihan" name="nominal_tagihan" type="hidden"
+                                    value="{{ $nominalTagihanInput }}"
+                                    data-base="{{ $nominalDasar }}"
+                                    data-rate="{{ $biayaPerKm }}">
+                                <input type="hidden" name="gunakan_tarif_otomatis" value="0">
+                                <label style="display: flex; align-items: center; gap: 7px; font-size: 10px; font-weight: 500;">
+                                    <input id="gunakan_tarif_otomatis" name="gunakan_tarif_otomatis" type="checkbox" value="1"
+                                        {{ !$tarifPembayaran ? 'disabled' : '' }}
+                                        {{ $otomatisDipilih ? 'checked' : '' }}>
+                                    Gunakan hitungan otomatis
+                                </label>
                             </div>
                             <div class="payment-edit-field">
-                                <label for="nominal_pembayaran">Nominal pembayaran (Rp)</label>
-                                <input id="nominal_pembayaran" name="nominal_pembayaran" type="number" min="0" step="0.01" value="{{ old('nominal_pembayaran', $pembayaran->nominal_pembayaran) }}">
+                                <label for="jarak_km">Jarak lokasi produksi dari LPH (km, satu arah)</label>
+                                <input id="jarak_km" name="jarak_km" type="number" min="0" step="0.01" value="{{ old('jarak_km', $pembayaran->jarak_km ?? 0) }}" required>
+                            </div>
+                            <div class="payment-edit-field full-width">
+                                @if ($tarifPembayaran)
+                                    <span style="font-size: 10px; color: #6A7C70;">
+                                        Tarif otomatis untuk skala {{ $pelaku->skala_usaha }}: dasar Rp{{ number_format($nominalDasar, 0, ',', '.') }} + jarak × Rp{{ number_format($biayaPerKm, 0, ',', '.') }}/km. Ubah tarif di halaman Atur Tarif. Nominal akhir dapat diedit.
+                                    </span>
+                                @else
+                                    <span style="font-size: 10px; color: #A16207;">
+                                        Tarif untuk skala {{ $pelaku->skala_usaha ?: 'usaha belum dipilih' }} belum diatur.
+                                        <a href="{{ route('admin.tarif-pembayaran') }}" style="color: #103F35; font-weight: 600;">Atur tarif</a> agar nominal dapat dihitung otomatis berdasarkan skala usaha.
+                                    </span>
+                                @endif
+                            </div>
+                            <div class="payment-edit-field">
+                                <label for="nominal_pembayaran_display">Nominal pembayaran (Rp)</label>
+                                <input id="nominal_pembayaran_display" type="text" inputmode="numeric" autocomplete="off" maxlength="13"
+                                    value="{{ is_numeric($nominalPembayaranInput) ? number_format((float) $nominalPembayaranInput, 0, ',', '.') : '' }}"
+                                    aria-label="Nominal pembayaran dalam rupiah">
+                                <input id="nominal_pembayaran" name="nominal_pembayaran" type="hidden"
+                                    value="{{ $nominalPembayaranInput }}">
+                            </div>
+                            <div class="payment-edit-field full-width">
+                                <label for="catatan_perubahan_tagihan">Catatan perubahan nominal</label>
+                                <textarea id="catatan_perubahan_tagihan" name="catatan_perubahan_tagihan" rows="2" maxlength="1000"
+                                    placeholder="Jelaskan alasan jika nominal tagihan diubah manual">{{ old('catatan_perubahan_tagihan', $pembayaran->catatan_perubahan_tagihan ?? '') }}</textarea>
+                                <span style="font-size: 10px; color: #6A7C70;">Wajib diisi jika nominal tagihan diubah dari hasil perhitungan otomatis.</span>
                             </div>
                             <div class="payment-edit-field">
                                 <label for="metode_pembayaran">Metode pembayaran</label>
@@ -967,6 +1040,57 @@
                 handleStatusChange(radios[i].value);
                 break;
             }
+        }
+
+        const nominalInput = document.getElementById('nominal_tagihan');
+        const nominalDisplay = document.getElementById('nominal_tagihan_display');
+        const pembayaranInput = document.getElementById('nominal_pembayaran');
+        const pembayaranDisplay = document.getElementById('nominal_pembayaran_display');
+        const jarakInput = document.getElementById('jarak_km');
+        const otomatisCheckbox = document.getElementById('gunakan_tarif_otomatis');
+
+        const syncCurrencyInput = function (display, hidden) {
+            if (!display || !hidden) {
+                return;
+            }
+
+            const digits = display.value.replace(/\D/g, '');
+            hidden.value = digits;
+            display.value = digits ? Number(digits).toLocaleString('id-ID') : '';
+        };
+
+        if (nominalInput && nominalDisplay && pembayaranInput && pembayaranDisplay) {
+            nominalDisplay.addEventListener('input', function () {
+                syncCurrencyInput(nominalDisplay, nominalInput);
+                if (otomatisCheckbox) {
+                    otomatisCheckbox.checked = false;
+                }
+            });
+            pembayaranDisplay.addEventListener('input', function () {
+                syncCurrencyInput(pembayaranDisplay, pembayaranInput);
+            });
+        }
+
+        if (nominalInput && nominalDisplay && jarakInput && otomatisCheckbox) {
+            const hitungNominalOtomatis = function () {
+                if (!otomatisCheckbox.checked) {
+                    return;
+                }
+
+                const dasar = Number(nominalInput.dataset.base);
+                const perKm = Number(nominalInput.dataset.rate);
+                const jarak = Number(jarakInput.value);
+                if (Number.isFinite(dasar) && Number.isFinite(perKm) && Number.isFinite(jarak)) {
+                    const nominal = Math.round(dasar + (jarak * perKm));
+                    nominalInput.value = String(nominal);
+                    nominalDisplay.value = nominal.toLocaleString('id-ID');
+                } else {
+                    nominalInput.value = '';
+                    nominalDisplay.value = '';
+                }
+            };
+            jarakInput.addEventListener('input', hitungNominalOtomatis);
+            otomatisCheckbox.addEventListener('change', hitungNominalOtomatis);
         }
     });
 </script>
