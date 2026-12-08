@@ -369,7 +369,7 @@
                                     <a href="{{ route('admin.laporan.show', $lap->id_laporan) }}"
                                        class="btn-action-primary"
                                        style="background-color: #103F35; color: #FFFFFF; padding: 6px 14px; border-radius: 6px; font-size: 11px; font-weight: 600; text-decoration: none; display: inline-block;">
-                                        Lihat Laporan
+                                        Detail Laporan
                                     </a>
                                 </td>
                             </tr>

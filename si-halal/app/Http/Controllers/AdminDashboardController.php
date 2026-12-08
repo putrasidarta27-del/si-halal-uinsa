@@ -76,7 +76,9 @@ class AdminDashboardController extends Controller
             ->count();
 
         $siapDitugaskan = DB::table('pengajuan')
-            ->whereNotIn('id_pengajuan', DB::table('penugasan')->pluck('id_pengajuan'))
+            ->join('pembayaran', 'pengajuan.id_pengajuan', '=', 'pembayaran.id_pengajuan')
+            ->where('pembayaran.status_pembayaran', 'Terverifikasi')
+            ->whereNotIn('pengajuan.id_pengajuan', DB::table('penugasan')->select('id_pengajuan'))
             ->count();
 
         $totalTindakLanjut = $pendingPayment + $siapDitugaskan;

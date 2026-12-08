@@ -68,6 +68,34 @@
         font-size: 11px;
     }
 
+    .dashboard-link {
+        color: inherit;
+        text-decoration: none;
+    }
+
+    .dashboard-link:focus-visible {
+        outline: 3px solid #6BA58A;
+        outline-offset: 3px;
+        border-radius: 8px;
+    }
+
+    .dashboard-link.stat-card {
+        display: flex;
+    }
+
+    .dashboard-link.stat-card:hover {
+        border-color: #AFC7B7;
+        box-shadow: 0 4px 12px rgba(32, 61, 46, 0.1);
+    }
+
+    .dashboard-link.distribution-row {
+        border-radius: 6px;
+    }
+
+    .dashboard-link.distribution-row:hover {
+        background-color: #F8FAF7;
+    }
+
     .distribution-legend {
         display: flex;
         align-items: center;
@@ -128,6 +156,10 @@
         border-radius: 8px;
         transition: background 0.15s;
         cursor: pointer;
+    }
+
+    .dashboard-link.action-item {
+        color: inherit;
     }
 
     .action-item:hover {
@@ -207,7 +239,7 @@
     <!-- 4 Stat Cards -->
     <div class="stat-grid">
         <!-- Card 1: Jumlah Pengajuan -->
-        <div class="stat-card">
+        <a href="{{ route('admin.pengajuan') }}" class="stat-card dashboard-link">
             <div>
                 <div class="stat-card-title">Jumlah Pengajuan</div>
                 <div class="stat-card-number">{{ number_format($totalPengajuan, 0, ',', '.') }}</div>
@@ -216,10 +248,10 @@
             <div class="stat-card-icon" style="background-color: #EBF2EC;">
                 <img src="{{ asset('images/card-total.svg') }}" alt="Total" width="37" height="37">
             </div>
-        </div>
+        </a>
 
         <!-- Card 2: Menunggu Verifikasi -->
-        <div class="stat-card">
+        <a href="{{ route('admin.pengajuan', ['status' => 'Menunggu Verifikasi']) }}" class="stat-card dashboard-link">
             <div>
                 <div class="stat-card-title">Menunggu Verifikasi</div>
                 <div class="stat-card-number">{{ number_format($menungguVerifikasi, 0, ',', '.') }}</div>
@@ -228,10 +260,10 @@
             <div class="stat-card-icon" style="background-color: #FBF3DF;">
                 <img src="{{ asset('images/card-pending.svg') }}" alt="Menunggu Verifikasi" width="37" height="37">
             </div>
-        </div>
+        </a>
 
         <!-- Card 3: Sedang Diperiksa -->
-        <div class="stat-card">
+        <a href="{{ route('admin.pengajuan', ['status' => 'Sedang Diperiksa']) }}" class="stat-card dashboard-link">
             <div>
                 <div class="stat-card-title">Sedang Diperiksa</div>
                 <div class="stat-card-number">{{ number_format($sedangDiperiksa, 0, ',', '.') }}</div>
@@ -240,10 +272,10 @@
             <div class="stat-card-icon" style="background-color: #ECF4F8;">
                 <img src="{{ asset('images/card-process.svg') }}" alt="Sedang Diperiksa" width="37" height="37">
             </div>
-        </div>
+        </a>
 
         <!-- Card 4: Selesai -->
-        <div class="stat-card">
+        <a href="{{ route('admin.pengajuan', ['status' => 'Selesai']) }}" class="stat-card dashboard-link">
             <div>
                 <div class="stat-card-title">Selesai</div>
                 <div class="stat-card-number">{{ number_format($selesai, 0, ',', '.') }}</div>
@@ -252,7 +284,7 @@
             <div class="stat-card-icon" style="background-color: #EAF4EE;">
                 <img src="{{ asset('images/card-done.svg') }}" alt="Selesai" width="37" height="37">
             </div>
-        </div>
+        </a>
     </div>
 
     <!-- Middle Row: Status Pemeriksaan & Perlu Tindak Lanjut -->
@@ -313,7 +345,7 @@
                 <!-- Legends and Bars -->
                 <div class="status-distribution-list">
                     <!-- Selesai -->
-                    <div class="distribution-row">
+                    <a href="{{ route('admin.pengajuan', ['status' => 'Selesai']) }}" class="distribution-row dashboard-link">
                         <div class="distribution-legend">
                             <span class="legend-dot" style="background-color: #286C4B;"></span>
                             <span>Selesai</span>
@@ -323,10 +355,10 @@
                             <div class="distribution-bar-fill" style="width: {{ $pctSelesai }}%; background-color: #286C4B;"></div>
                         </div>
                         <div class="distribution-pct">{{ str_replace('.', ',', $pctSelesai) }}%</div>
-                    </div>
+                    </a>
 
                     <!-- Sedang diperiksa -->
-                    <div class="distribution-row">
+                    <a href="{{ route('admin.pengajuan', ['status' => 'Sedang Diperiksa']) }}" class="distribution-row dashboard-link">
                         <div class="distribution-legend">
                             <span class="legend-dot" style="background-color: #719AA9;"></span>
                             <span>Sedang diperiksa</span>
@@ -336,10 +368,10 @@
                             <div class="distribution-bar-fill" style="width: {{ $pctSedangDiperiksa }}%; background-color: #719AA9;"></div>
                         </div>
                         <div class="distribution-pct">{{ str_replace('.', ',', $pctSedangDiperiksa) }}%</div>
-                    </div>
+                    </a>
 
                     <!-- Ditugaskan -->
-                    <div class="distribution-row">
+                    <a href="{{ route('admin.pengajuan', ['status' => 'Ditugaskan']) }}" class="distribution-row dashboard-link">
                         <div class="distribution-legend">
                             <span class="legend-dot" style="background-color: #89661E;"></span>
                             <span>Ditugaskan</span>
@@ -349,10 +381,10 @@
                             <div class="distribution-bar-fill" style="width: {{ $pctDitugaskan }}%; background-color: #89661E;"></div>
                         </div>
                         <div class="distribution-pct">{{ str_replace('.', ',', $pctDitugaskan) }}%</div>
-                    </div>
+                    </a>
 
                     <!-- Menunggu verifikasi -->
-                    <div class="distribution-row">
+                    <a href="{{ route('admin.pengajuan', ['status' => 'Menunggu Verifikasi']) }}" class="distribution-row dashboard-link">
                         <div class="distribution-legend">
                             <span class="legend-dot" style="background-color: #CDAA58;"></span>
                             <span>Menunggu verifikasi</span>
@@ -362,10 +394,10 @@
                             <div class="distribution-bar-fill" style="width: {{ $pctMenungguVerifikasi }}%; background-color: #CDAA58;"></div>
                         </div>
                         <div class="distribution-pct">{{ str_replace('.', ',', $pctMenungguVerifikasi) }}%</div>
-                    </div>
+                    </a>
 
                     <!-- Perlu Perbaikan -->
-                    <div class="distribution-row">
+                    <a href="{{ route('admin.pengajuan', ['status' => 'Perlu Perbaikan']) }}" class="distribution-row dashboard-link">
                         <div class="distribution-legend">
                             <span class="legend-dot" style="background-color: #C58E79;"></span>
                             <span>Perlu Perbaikan</span>
@@ -375,7 +407,7 @@
                             <div class="distribution-bar-fill" style="width: {{ $pctPerluPerbaikan }}%; background-color: #C58E79;"></div>
                         </div>
                         <div class="distribution-pct">{{ str_replace('.', ',', $pctPerluPerbaikan) }}%</div>
-                    </div>
+                    </a>
                 </div>
             </div>
         </div>
@@ -394,7 +426,7 @@
 
             <div class="action-item-list">
                 <!-- Action 1: Verifikasi pembayaran -->
-                <div class="action-item">
+                <a href="{{ route('admin.pembayaran', ['status_pembayaran' => 'Belum Terverifikasi']) }}" class="action-item dashboard-link">
                     <div class="action-icon-box" style="background-color: #FCF6E6;">
                         <img src="{{ asset('images/icon-pay.svg') }}" alt="Pembayaran" width="22" height="22">
                     </div>
@@ -405,10 +437,10 @@
                     <div class="action-arrow">
                         <img src="{{ asset('images/icon-chevron.svg') }}" alt="Arrow" width="16" height="16" style="transform: rotate(-90deg);">
                     </div>
-                </div>
+                </a>
 
                 <!-- Action 2: Penugasan auditor -->
-                <div class="action-item">
+                <a href="{{ route('admin.penugasan', ['status_penugasan' => 'Siap Ditugaskan']) }}" class="action-item dashboard-link">
                     <div class="action-icon-box" style="background-color: #EDF4EF;">
                         <img src="{{ asset('images/icon-assign.svg') }}" alt="Penugasan" width="22" height="22">
                     </div>
@@ -419,7 +451,7 @@
                     <div class="action-arrow">
                         <img src="{{ asset('images/icon-chevron.svg') }}" alt="Arrow" width="16" height="16" style="transform: rotate(-90deg);">
                     </div>
-                </div>
+                </a>
             </div>
 
             <!-- Sync Indicator Footer -->
