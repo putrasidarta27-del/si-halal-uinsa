@@ -583,8 +583,11 @@ class DokumenController extends Controller
         $pengajuan = DB::table('pengajuan')->where('id_pengajuan', $dokumen->id_pengajuan)->first();
         $pelaku = DB::table('pelaku_usaha')->where('id_pelaku_usaha', $pengajuan->id_pelaku_usaha)->first();
 
-        // Cek apakah dokumen belum tersedia
-        $isAvailable = !empty($dokumen->nama_file) && $dokumen->status_dokumen !== 'Belum Tersedia';
+        $storedPath = trim((string) ($dokumen->path_file ?? ''));
+        $isAvailable = $storedPath !== '' && Storage::disk('public')->exists($storedPath);
+        if (!$isAvailable && $storedPath !== '') {
+            $isAvailable = is_file(public_path(ltrim($storedPath, '/')));
+        }
 
         // Tentukan ekstensi
         $extension = strtolower(pathinfo($dokumen->nama_file ?? '', PATHINFO_EXTENSION));
@@ -632,10 +635,7 @@ class DokumenController extends Controller
             ]);
         }
 
-        // Fallback untuk data simulasi SQL (mis. /uploads/01277/nib_01277.pdf) yang file fisiknya dummy
-        return view('admin.dokumen-mockup-file', [
-            'dokumen' => $dokumen,
-        ]);
+        abort(404, 'File dokumen tidak ditemukan di penyimpanan.');
     }
 
     /**

@@ -474,7 +474,7 @@
                                     @endphp
                                     <span class="status-pill {{ $pillClass }}">
                                         <span class="status-dot"></span>
-                                        <span>• {{ $labelStatus }}</span>
+                                        <span>{{ $labelStatus }}</span>
                                     </span>
                                 </td>
                                 <td style="padding-right: 20px;">
@@ -581,7 +581,7 @@
                 <div>
                     <span class="status-pill {{ $isTerverifikasi ? 'pill-terverifikasi' : 'pill-belum-terverifikasi' }}">
                         <span class="status-dot"></span>
-                        <span>• {{ $pembayaran->status_pembayaran }}</span>
+                        <span>{{ $pembayaran->status_pembayaran }}</span>
                     </span>
                 </div>
             </div>
@@ -598,7 +598,7 @@
                 <div>
                     <span class="status-pill pill-belum-terverifikasi">
                         <span class="status-dot"></span>
-                        <span>• {{ $pembayaran->status_pembayaran }}</span>
+                        <span>{{ $pembayaran->status_pembayaran }}</span>
                     </span>
                 </div>
             </div>
@@ -615,7 +615,7 @@
                 <div>
                     <span class="status-pill pill-terverifikasi">
                         <span class="status-dot"></span>
-                        <span>• Terverifikasi</span>
+                        <span>Terverifikasi</span>
                     </span>
                 </div>
             </div>
@@ -632,7 +632,7 @@
                 <div>
                     <span class="status-pill pill-belum-terverifikasi">
                         <span class="status-dot"></span>
-                        <span>• Belum Terverifikasi</span>
+                        <span>Belum Terverifikasi</span>
                     </span>
                 </div>
             </div>
@@ -649,7 +649,7 @@
                 <div>
                     <span class="status-pill pill-belum-terverifikasi">
                         <span class="status-dot"></span>
-                        <span>• Belum Terverifikasi</span>
+                        <span>Belum Terverifikasi</span>
                     </span>
                 </div>
             </div>

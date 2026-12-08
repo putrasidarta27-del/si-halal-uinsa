@@ -522,12 +522,12 @@
                                         @if ($p->status_pembayaran === 'Terverifikasi')
                                             <span class="status-pill pill-terverifikasi">
                                                 <span class="status-dot"></span>
-                                                <span>• Terverifikasi</span>
+                                                <span>Terverifikasi</span>
                                             </span>
                                         @else
                                             <span class="status-pill pill-belum-terverifikasi">
                                                 <span class="status-dot"></span>
-                                                <span>• Belum Terverifikasi</span>
+                                                <span>Belum Terverifikasi</span>
                                             </span>
                                         @endif
                                     </td>
@@ -553,7 +553,7 @@
                                         @endphp
                                         <span class="status-pill {{ $pillClass }}">
                                             <span class="status-dot"></span>
-                                            <span>• {{ $p->status_penugasan_label }}</span>
+                                            <span>{{ $p->status_penugasan_label }}</span>
                                         </span>
                                     </td>
                                     <td style="padding-right: 20px;">
@@ -681,7 +681,7 @@
             <div>
                 <span class="status-pill pill-siap-ditugaskan">
                     <span class="status-dot"></span>
-                    <span>• Siap Ditugaskan</span>
+                    <span>Siap Ditugaskan</span>
                 </span>
             </div>
         </div>
@@ -849,7 +849,7 @@
             <div>
                 <span class="status-pill pill-siap-ditugaskan">
                     <span class="status-dot"></span>
-                    <span>• Siap Ditugaskan</span>
+                    <span>Siap Ditugaskan</span>
                 </span>
             </div>
         </div>
@@ -1145,7 +1145,7 @@
                 <div>
                     <span class="status-pill pill-ditugaskan">
                         <span class="status-dot"></span>
-                        <span>• Ditugaskan</span>
+                        <span>Ditugaskan</span>
                     </span>
                 </div>
             </div>
@@ -1162,7 +1162,7 @@
                 <div>
                     <span class="status-pill pill-ditugaskan">
                         <span class="status-dot"></span>
-                        <span>• Ditugaskan</span>
+                        <span>Ditugaskan</span>
                     </span>
                 </div>
             </div>
@@ -1179,7 +1179,7 @@
                 <div>
                     <span class="status-pill pill-ditugaskan">
                         <span class="status-dot"></span>
-                        <span>• Ditugaskan</span>
+                        <span>Ditugaskan</span>
                     </span>
                 </div>
             </div>

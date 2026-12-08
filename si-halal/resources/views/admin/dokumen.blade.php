@@ -377,7 +377,7 @@
                                     @endphp
                                     <span class="status-pill {{ $pillClass }}">
                                         <span class="status-dot"></span>
-                                        <span>• {{ ucfirst($displayStatus) }}</span>
+                                        <span>{{ ucfirst($displayStatus) }}</span>
                                     </span>
                                 </td>
                                 <td style="padding-right: 20px;">
@@ -649,7 +649,7 @@
                                         @endphp
                                         <span class="status-pill {{ $pillClass }}">
                                             <span class="status-dot"></span>
-                                            <span>• {{ $labelDocStatus }}</span>
+                                            <span>{{ $labelDocStatus }}</span>
                                         </span>
                                     </td>
                                     <td style="padding-right: 24px;">
@@ -782,10 +782,10 @@
                 @if ($isUpdate)
                     <div style="background-color: #FAF2DE; border: 1px solid #F5E6BF; border-radius: 7px; padding: 12px 18px; margin-bottom: 20px;">
                         <div style="font-size: 12px; font-weight: 600; color: #89661E;">
-                            Dokumen saat ini: {{ $dokumen->nama_file ?? 'manual_sjph.pdf' }} • {{ $dokumen->ukuran_file >= 1000 ? str_replace('.', ',', round($dokumen->ukuran_file / 1024, 1)) . ' MB' : ($dokumen->ukuran_file ? $dokumen->ukuran_file . ' KB' : '2,4 MB') }}
+                            Dokumen saat ini: {{ $dokumen->nama_file ?? 'Belum ada berkas' }} • {{ $dokumen->ukuran_file ? ($dokumen->ukuran_file >= 1000 ? str_replace('.', ',', round($dokumen->ukuran_file / 1024, 1)) . ' MB' : $dokumen->ukuran_file . ' KB') : '—' }}
                         </div>
                         <div style="font-size: 10px; color: #A68032; margin-top: 3px;">
-                            Diunggah {{ $dokumen->tanggal_unggah ? \Carbon\Carbon::parse($dokumen->tanggal_unggah)->isoFormat('D MMM Y') : '19 Nov 2026' }} • {{ strtolower($dokumen->status_dokumen) }}
+                            Diunggah {{ $dokumen->tanggal_unggah ? \Carbon\Carbon::parse($dokumen->tanggal_unggah)->isoFormat('D MMM Y') : '—' }} • {{ strtolower($dokumen->status_dokumen) }}
                         </div>
                     </div>
                 @endif
@@ -904,55 +904,37 @@
                         {{ $dokumen->nama_dokumen }}
                     </div>
                     <div style="font-size: 11px; color: #7B8B7F; margin-top: 2px;">
-                        {{ $dokumen->nama_file ?? 'nib_berkah_pangan.pdf' }} • {{ strtoupper(pathinfo($dokumen->nama_file ?? 'pdf', PATHINFO_EXTENSION) ?: 'PDF') }} • {{ $dokumen->ukuran_file >= 1000 ? str_replace('.', ',', round($dokumen->ukuran_file / 1024, 1)) . ' MB' : ($dokumen->ukuran_file ? $dokumen->ukuran_file . ' KB' : '1,2 MB') }} • Diunggah {{ $dokumen->tanggal_unggah ? \Carbon\Carbon::parse($dokumen->tanggal_unggah)->isoFormat('D MMM Y') : '20 Nov 2026' }}
+                        {{ $dokumen->nama_file ?? 'Berkas belum diunggah' }} • {{ $dokumen->nama_file ? strtoupper(pathinfo($dokumen->nama_file, PATHINFO_EXTENSION)) : '—' }} • {{ $dokumen->ukuran_file ? ($dokumen->ukuran_file >= 1000 ? str_replace('.', ',', round($dokumen->ukuran_file / 1024, 1)) . ' MB' : $dokumen->ukuran_file . ' KB') : '—' }} • Diunggah {{ $dokumen->tanggal_unggah ? \Carbon\Carbon::parse($dokumen->tanggal_unggah)->isoFormat('D MMM Y') : '—' }}
                     </div>
                 </div>
                 <div style="font-size: 11px; color: #7B8B7F;">
-                    Halaman 1 dari 1
+                    {{ $isPdf ? 'Pratinjau PDF' : ($isImage ? 'Pratinjau gambar' : 'Berkas dokumen') }}
                 </div>
             </div>
 
-            <!-- Preview Canvas (Frame 05.7) -->
+            <!-- Preview the uploaded file itself; never substitute example content. -->
             <div class="preview-canvas">
-                <div class="preview-paper">
-                    <div style="font-size: 10px; font-weight: 700; color: #997323; letter-spacing: 0.05em; margin-bottom: 20px;">
-                        CONTOH DOKUMEN • DATA DUMMY
+                @if (!$isAvailable)
+                    <div class="preview-paper" role="status">
+                        Berkas fisik tidak ditemukan di penyimpanan. Unggah ulang dokumen untuk melihat pratinjau.
                     </div>
-
-                    <div style="font-size: 18px; font-weight: 700; color: #103F35; margin-bottom: 6px;">
-                        {{ strtoupper($dokumen->nama_dokumen) }}
+                @elseif ($isPdf)
+                    <iframe
+                        src="{{ route('admin.dokumen.file', $dokumen->id_dokumen) }}"
+                        title="Pratinjau {{ $dokumen->nama_dokumen }}"
+                        style="width: 100%; min-height: 720px; border: 0; background: #FFFFFF;"
+                    ></iframe>
+                @elseif ($isImage)
+                    <img
+                        src="{{ route('admin.dokumen.file', $dokumen->id_dokumen) }}"
+                        alt="Pratinjau {{ $dokumen->nama_dokumen }}"
+                        style="display: block; max-width: 100%; max-height: 780px; object-fit: contain; background: #FFFFFF;"
+                    >
+                @else
+                    <div class="preview-paper" role="status">
+                        Format berkas ini belum mendukung pratinjau. Silakan unduh berkas untuk membukanya.
                     </div>
-
-                    <div style="font-size: 16px; font-weight: 600; color: #203B2E; margin-bottom: 30px;">
-                        {{ $pelaku->nib ?? '9120104567890' }}
-                    </div>
-
-                    <div style="display: flex; flex-direction: column; gap: 16px; margin-bottom: 30px;">
-                        <div>
-                            <div style="font-size: 10px; color: #7B8B7F;">Nama Pelaku Usaha</div>
-                            <div style="font-size: 12px; font-weight: 600; color: #203B2E; margin-top: 2px;">{{ $pelaku->nama_usaha }}</div>
-                        </div>
-
-                        <div>
-                            <div style="font-size: 10px; color: #7B8B7F;">Penanggung Jawab</div>
-                            <div style="font-size: 12px; font-weight: 600; color: #203B2E; margin-top: 2px;">{{ $pelaku->nama_penanggung_jawab ?? 'Ahmad Fauzi' }}</div>
-                        </div>
-
-                        <div>
-                            <div style="font-size: 10px; color: #7B8B7F;">Alamat Usaha</div>
-                            <div style="font-size: 12px; font-weight: 600; color: #203B2E; margin-top: 2px;">{{ $pelaku->alamat ?? 'Jl. Jemursari No. 46, Wonocolo, Surabaya' }}</div>
-                        </div>
-
-                        <div>
-                            <div style="font-size: 10px; color: #7B8B7F;">Kegiatan Usaha</div>
-                            <div style="font-size: 12px; font-weight: 600; color: #203B2E; margin-top: 2px;">{{ $pelaku->jenis_usaha ?? 'Produksi makanan olahan' }}</div>
-                        </div>
-                    </div>
-
-                    <div style="border-top: 1px solid #EDF1EE; padding-top: 20px; font-size: 10px; color: #869287;">
-                        Ilustrasi berkas untuk pratinjau persyaratan. Bukan dokumen perizinan resmi.
-                    </div>
-                </div>
+                @endif
             </div>
         </div>
 
