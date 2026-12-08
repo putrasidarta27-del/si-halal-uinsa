@@ -12,6 +12,22 @@
         margin-top: 24px;
     }
 
+    .dashboard-link {
+        color: inherit;
+        text-decoration: none;
+    }
+
+    .dashboard-link:focus-visible {
+        outline: 3px solid #6BA58A;
+        outline-offset: 3px;
+        border-radius: 8px;
+    }
+
+    .dashboard-link.stat-card:hover {
+        border-color: #AFC7B7;
+        box-shadow: 0 4px 12px rgba(32, 61, 46, 0.1);
+    }
+
     /* Activity Timeline List */
     .activity-list {
         display: flex;
@@ -80,6 +96,14 @@
         gap: 12px;
     }
 
+    a.priority-item {
+        color: inherit;
+    }
+
+    a.priority-item:hover {
+        background-color: #F8FAF7;
+    }
+
     .priority-item:not(:last-child) {
         border-bottom: 1px solid #EDF1EB;
     }
@@ -124,7 +148,7 @@
     <!-- 4 Personal Stat Cards -->
     <div class="stat-grid">
         <!-- Card 1: Total Penugasan -->
-        <div class="stat-card">
+        <a href="{{ route('auditor.penugasan') }}" class="stat-card dashboard-link">
             <div>
                 <div class="stat-card-title">Total Penugasan</div>
                 <div class="stat-card-number">{{ number_format($totalPenugasan, 0, ',', '.') }}</div>
@@ -133,10 +157,10 @@
             <div class="stat-card-icon" style="background-color: #EBF2EC;">
                 <img src="{{ asset('images/card-total.svg') }}" alt="Total" width="37" height="37">
             </div>
-        </div>
+        </a>
 
         <!-- Card 2: Ditugaskan -->
-        <div class="stat-card">
+        <a href="{{ route('auditor.penugasan', ['status' => 'Ditugaskan']) }}" class="stat-card dashboard-link">
             <div>
                 <div class="stat-card-title">Ditugaskan</div>
                 <div class="stat-card-number">{{ number_format($penugasanDitugaskan, 0, ',', '.') }}</div>
@@ -145,10 +169,10 @@
             <div class="stat-card-icon" style="background-color: #FBF3DF;">
                 <img src="{{ asset('images/card-pending.svg') }}" alt="Ditugaskan" width="37" height="37">
             </div>
-        </div>
+        </a>
 
         <!-- Card 3: Sedang Diperiksa -->
-        <div class="stat-card">
+        <a href="{{ route('auditor.penugasan', ['status' => 'Sedang Diperiksa']) }}" class="stat-card dashboard-link">
             <div>
                 <div class="stat-card-title">Sedang Diperiksa</div>
                 <div class="stat-card-number">{{ number_format($penugasanSedangDiperiksa, 0, ',', '.') }}</div>
@@ -157,10 +181,10 @@
             <div class="stat-card-icon" style="background-color: #ECF4F8;">
                 <img src="{{ asset('images/card-process.svg') }}" alt="Sedang Diperiksa" width="37" height="37">
             </div>
-        </div>
+        </a>
 
         <!-- Card 4: Menunggu Pemeriksaan Ulang -->
-        <div class="stat-card">
+        <a href="{{ route('auditor.penugasan', ['status' => 'Perlu Perbaikan']) }}" class="stat-card dashboard-link">
             <div>
                 <div class="stat-card-title">Menunggu Pemeriksaan Ulang</div>
                 <div class="stat-card-number">{{ number_format($penugasanPemeriksaanUlang, 0, ',', '.') }}</div>
@@ -169,7 +193,7 @@
             <div class="stat-card-icon" style="background-color: #FAF2DE;">
                 <img src="{{ asset('images/card-repeat.svg') }}" alt="Pemeriksaan Ulang" width="37" height="37">
             </div>
-        </div>
+        </a>
     </div>
 
     <!-- Table: Penugasan Terbaru -->
@@ -303,7 +327,7 @@
 
             <div class="priority-list">
                 @forelse ($priorityTasks as $task)
-                    <div class="priority-item">
+                    <a href="{{ $task->status_pengajuan === 'Perlu Perbaikan' ? route('auditor.ulang.show', $task->id_penugasan) : route('auditor.penugasan.show', $task->id_penugasan) }}" class="priority-item dashboard-link">
                         <div class="priority-info">
                             <h4>{{ $task->nama_usaha }}</h4>
                             <p>
@@ -317,12 +341,12 @@
                         </div>
                         <div>
                             @if ($task->status_pengajuan === 'Perlu Perbaikan')
-                                <a href="{{ route('auditor.ulang.show', $task->id_penugasan) }}" class="btn-action-primary" style="text-decoration: none; display: inline-block;">Periksa Ulang</a>
+                                <span class="btn-action-primary" style="display: inline-block;">Periksa Ulang</span>
                             @else
-                                <a href="{{ route('auditor.penugasan.show', $task->id_penugasan) }}" class="btn-action-secondary" style="text-decoration: none; display: inline-block;">Mulai Periksa</a>
+                                <span class="btn-action-secondary" style="display: inline-block;">Mulai Periksa</span>
                             @endif
                         </div>
-                    </div>
+                    </a>
                 @empty
                     <div style="padding: 16px 0; font-size: 11px; color: #7B8B7F;">
                         Tidak ada penugasan mendesak yang perlu ditindaklanjuti saat ini.
