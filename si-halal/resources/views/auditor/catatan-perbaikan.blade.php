@@ -653,7 +653,7 @@
     </div>
     <div class="summary-col">
         <span class="summary-label">Auditor pencatat</span>
-        <span class="summary-val-main">{{ $user->nama_lengkap ?? $user->name ?? 'Ahmad Fauzi' }}</span>
+        <span class="summary-val-main">{{ $user->nama ?? 'Auditor' }}</span>
     </div>
 </div>
 
@@ -724,7 +724,7 @@
                     </div>
 
                     <div class="finding-footer">
-                        Dicatat {{ \App\Http\Controllers\AuditorCatatanController::formatTanggalPanjang($catatan->tanggal_pencatatan) }} • {{ $user->nama_lengkap ?? $user->name ?? 'Ahmad Fauzi' }}
+                        Dicatat {{ \App\Http\Controllers\AuditorCatatanController::formatTanggalPanjang($catatan->tanggal_pencatatan) }} • {{ $user->nama ?? 'Auditor' }}
                     </div>
 
                     <div class="finding-actions">
@@ -815,7 +815,7 @@
 
             {{-- Footer Info --}}
             <div class="form-footer-info">
-                Dicatat otomatis: {{ \App\Http\Controllers\AuditorCatatanController::formatTanggalPanjang(now()) }} • {{ $user->nama_lengkap ?? $user->name ?? 'Ahmad Fauzi' }}
+                Dicatat otomatis: {{ \App\Http\Controllers\AuditorCatatanController::formatTanggalPanjang(now()) }} • {{ $user->nama ?? 'Auditor' }}
             </div>
 
             {{-- Action Buttons --}}

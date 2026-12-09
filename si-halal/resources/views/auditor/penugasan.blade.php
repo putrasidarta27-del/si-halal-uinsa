@@ -793,7 +793,7 @@
         </div>
         <div>
             <div class="auditor-pill">
-                <span>Auditor: {{ $user->nama_lengkap ?? $user->name ?? 'Ahmad Fauzi' }}</span>
+                <span>Auditor: {{ $user->nama ?? 'Auditor' }}</span>
             </div>
         </div>
     </div>
@@ -1145,7 +1145,7 @@
             </div>
             <div class="summary-info-item">
                 <span class="summary-info-label">Auditor yang Ditugaskan</span>
-                <span class="summary-info-value">{{ $user->nama_lengkap ?? $user->name ?? 'Ahmad Fauzi' }}</span>
+                <span class="summary-info-value">{{ $user->nama ?? 'Auditor' }}</span>
             </div>
         </div>
     </div>

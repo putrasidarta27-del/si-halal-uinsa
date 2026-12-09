@@ -593,7 +593,7 @@
     </div>
     <div class="summary-col">
         <span class="summary-label">Auditor yang ditugaskan</span>
-        <span class="summary-val-main">{{ $user->nama_lengkap ?? $user->name ?? 'Ahmad Fauzi' }}</span>
+        <span class="summary-val-main">{{ $user->nama ?? 'Auditor' }}</span>
         <span class="summary-val-sub">
             {{ \App\Http\Controllers\AuditorPemeriksaanController::formatTanggalPanjang($penugasan->tanggal_penugasan) }}
         </span>
@@ -801,7 +801,7 @@
                 </div>
                 <div class="modal-summary-row">
                     <span class="modal-summary-label">Auditor</span>
-                    <span class="modal-summary-val">{{ $user->nama_lengkap ?? $user->name ?? 'Ahmad Fauzi' }}</span>
+                    <span class="modal-summary-val">{{ $user->nama ?? 'Auditor' }}</span>
                 </div>
                 <div class="modal-summary-row">
                     <span class="modal-summary-label">Hasil pemeriksaan</span>
@@ -853,7 +853,7 @@
                 </div>
                 <div class="modal-summary-row">
                     <span class="modal-summary-label">Auditor</span>
-                    <span class="modal-summary-val">{{ $user->nama_lengkap ?? $user->name ?? 'Ahmad Fauzi' }}</span>
+                    <span class="modal-summary-val">{{ $user->nama ?? 'Auditor' }}</span>
                 </div>
                 <div class="modal-summary-row">
                     <span class="modal-summary-label">Hasil pemeriksaan</span>

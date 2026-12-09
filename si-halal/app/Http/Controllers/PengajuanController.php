@@ -843,8 +843,8 @@ class PengajuanController extends Controller
             }
 
             $payment = DB::table('pembayaran')->where('id_pengajuan', $id)->first();
-            if ($payment && ($payment->status_pembayaran !== 'Belum Terverifikasi' || !empty($payment->tanggal_verifikasi))) {
-                return ['error' => 'Pengajuan tidak dapat dihapus karena pembayarannya sudah diverifikasi.'];
+            if ($payment && $payment->status_pembayaran === 'Terverifikasi') {
+                return ['error' => 'Pengajuan tidak dapat dihapus selama status pembayarannya Terverifikasi.'];
             }
 
             $pathsToDelete = DB::table('dokumen')
