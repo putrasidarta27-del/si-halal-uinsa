@@ -237,6 +237,81 @@ class PengajuanController extends Controller
         ]);
     }
 
+    public function lookupBusinessProfile(Request $request)
+    {
+        $validated = $request->validate([
+            'nama_usaha' => ['required', 'string', 'max:150'],
+        ]);
+        $normalizedName = ApplicationDuplicateDetector::normalize($validated['nama_usaha']);
+
+        $businesses = DB::table('pelaku_usaha')
+            ->whereRaw('LOWER(TRIM(nama_usaha)) = ?', [$normalizedName])
+            ->orderByDesc('id_pelaku_usaha')
+            ->get();
+        $business = $businesses->first(function ($item) use ($normalizedName) {
+            return ApplicationDuplicateDetector::normalize($item->nama_usaha) === $normalizedName;
+        });
+
+        if (!$business) {
+            return response()->json(['found' => false]);
+        }
+
+        return response()->json([
+            'found' => true,
+            'profile' => [
+                'nama_usaha' => $business->nama_usaha,
+                'nama_penanggung_jawab' => $business->nama_penanggung_jawab,
+                'nib' => $business->nib,
+                'skala_usaha' => $business->skala_usaha,
+                'jenis_usaha' => $business->jenis_usaha,
+                'email' => $business->email,
+                'no_telepon' => $business->no_telepon,
+                'alamat' => $business->alamat,
+                'kota_provinsi' => $business->kota_provinsi,
+            ],
+        ]);
+    }
+
+    private function findExistingBusinessProfile(array $identity, bool $lockForUpdate = false): ?object
+    {
+        $normalizedName = ApplicationDuplicateDetector::normalize($identity['nama_usaha']);
+        $normalizedOwner = ApplicationDuplicateDetector::normalize($identity['nama_penanggung_jawab']);
+        $nib = trim((string) ($identity['nib'] ?? ''));
+
+        if ($nib !== '') {
+            $query = DB::table('pelaku_usaha')
+                ->where('nib', $nib)
+                ->orderByDesc('id_pelaku_usaha');
+            if ($lockForUpdate) {
+                $query->lockForUpdate();
+            }
+            $business = $query->first();
+            if ($business) {
+                return $business;
+            }
+        }
+
+        $query = DB::table('pelaku_usaha')
+            ->whereRaw('LOWER(TRIM(nama_usaha)) = ?', [$normalizedName])
+            ->orderByDesc('id_pelaku_usaha');
+        if ($lockForUpdate) {
+            $query->lockForUpdate();
+        }
+
+        foreach ($query->get() as $business) {
+            $bothHaveNib = $nib !== '' && !empty($business->nib);
+            if (
+                !$bothHaveNib
+                && ApplicationDuplicateDetector::normalize($business->nama_usaha) === $normalizedName
+                && ApplicationDuplicateDetector::normalize($business->nama_penanggung_jawab) === $normalizedOwner
+            ) {
+                return $business;
+            }
+        }
+
+        return null;
+    }
+
     /**
      * Validasi agar tidak ada nama bahan ganda dalam satu produk.
      */
@@ -386,8 +461,7 @@ class PengajuanController extends Controller
             }
             $nomorPengajuan = sprintf('REG-2026-%05d', $nextNumber);
 
-            // a. Simpan tabel pelaku_usaha
-            $idPelaku = DB::table('pelaku_usaha')->insertGetId([
+            $businessIdentity = [
                 'nama_usaha' => $request->nama_usaha,
                 'nama_penanggung_jawab' => $request->nama_penanggung_jawab,
                 'nib' => $request->nib,
@@ -397,8 +471,19 @@ class PengajuanController extends Controller
                 'no_telepon' => $request->no_telepon,
                 'email' => $request->email,
                 'jenis_usaha' => $finalJenisUsaha,
-                'created_at' => now(),
-            ]);
+            ];
+            $existingBusiness = $this->findExistingBusinessProfile($businessIdentity, true);
+
+            // Reuse the business profile for a new product/application from the same business.
+            if ($existingBusiness) {
+                DB::table('pelaku_usaha')
+                    ->where('id_pelaku_usaha', $existingBusiness->id_pelaku_usaha)
+                    ->update($businessIdentity);
+                $idPelaku = $existingBusiness->id_pelaku_usaha;
+            } else {
+                $businessIdentity['created_at'] = now();
+                $idPelaku = DB::table('pelaku_usaha')->insertGetId($businessIdentity);
+            }
 
             // b. Simpan tabel pengajuan
             $idPengajuan = DB::table('pengajuan')->insertGetId([

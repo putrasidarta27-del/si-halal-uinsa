@@ -1083,13 +1083,15 @@
                 <div class="form-grid-2">
                     <div class="form-group">
                         <label class="form-label">Nama Pelaku Usaha / Usaha <span class="required-star">*</span></label>
-                        <input type="text" name="nama_usaha" class="form-input @error('nama_usaha') is-invalid @enderror" value="{{ old('nama_usaha', $pelaku->nama_usaha ?? '') }}" placeholder="Contoh: CV Berkah Pangan Nusantara" required>
+                        <input type="text" id="nama_usaha" name="nama_usaha" class="form-input @error('nama_usaha') is-invalid @enderror" value="{{ old('nama_usaha', $pelaku->nama_usaha ?? '') }}" placeholder="Contoh: CV Berkah Pangan Nusantara" autocomplete="organization" required>
+                        <span style="font-size: 10px; color: #7B8B7F;">Profil usaha yang sudah terdaftar akan terisi otomatis; data produk tetap diisi untuk pengajuan baru.</span>
+                        <span id="business_profile_lookup_status" role="status" aria-live="polite" style="display: block; font-size: 10px; color: #1B6B46; margin-top: 4px;"></span>
                         @error('nama_usaha') <span class="invalid-feedback">{{ $message }}</span> @enderror
                     </div>
 
                     <div class="form-group">
                         <label class="form-label">Nama Penanggung Jawab <span class="required-star">*</span></label>
-                        <input type="text" name="nama_penanggung_jawab" class="form-input @error('nama_penanggung_jawab') is-invalid @enderror" value="{{ old('nama_penanggung_jawab', $pelaku->nama_penanggung_jawab ?? '') }}" placeholder="Contoh: Ahmad Fauzi" required>
+                        <input type="text" id="nama_penanggung_jawab" name="nama_penanggung_jawab" class="form-input @error('nama_penanggung_jawab') is-invalid @enderror" value="{{ old('nama_penanggung_jawab', $pelaku->nama_penanggung_jawab ?? '') }}" placeholder="Contoh: Ahmad Fauzi" required>
                         @error('nama_penanggung_jawab') <span class="invalid-feedback">{{ $message }}</span> @enderror
                     </div>
                 </div>
@@ -1097,13 +1099,13 @@
                 <div class="form-grid-3">
                     <div class="form-group">
                         <label class="form-label">Nomor Induk Berusaha (NIB)</label>
-                        <input type="text" name="nib" inputmode="numeric" pattern="[0-9]*" maxlength="20" oninput="this.value = this.value.replace(/[^0-9]/g, '')" class="form-input @error('nib') is-invalid @enderror" value="{{ old('nib', $pelaku->nib ?? '') }}" placeholder="Hanya angka, maks 20 digit">
+                        <input type="text" id="nib" name="nib" inputmode="numeric" pattern="[0-9]*" maxlength="20" oninput="this.value = this.value.replace(/[^0-9]/g, '')" class="form-input @error('nib') is-invalid @enderror" value="{{ old('nib', $pelaku->nib ?? '') }}" placeholder="Hanya angka, maks 20 digit">
                         @error('nib') <span class="invalid-feedback">{{ $message }}</span> @enderror
                     </div>
 
                     <div class="form-group">
                         <label class="form-label">Skala Usaha</label>
-                        <select name="skala_usaha" class="form-select @error('skala_usaha') is-invalid @enderror">
+                        <select id="skala_usaha" name="skala_usaha" class="form-select @error('skala_usaha') is-invalid @enderror">
                             <option value="">-- Pilih Skala Usaha --</option>
                             @php
                                 $skalaList = config('pilihan.skala_usaha', ['Usaha Mikro', 'Usaha Kecil', 'Usaha Menengah']);
@@ -1146,13 +1148,13 @@
                 <div class="form-grid-2">
                     <div class="form-group">
                         <label class="form-label">Email Pelaku Usaha</label>
-                        <input type="email" name="email" class="form-input @error('email') is-invalid @enderror" value="{{ old('email', $pelaku->email ?? '') }}" placeholder="nama@usaha.com">
+                        <input type="email" id="email" name="email" class="form-input @error('email') is-invalid @enderror" value="{{ old('email', $pelaku->email ?? '') }}" placeholder="nama@usaha.com">
                         @error('email') <span class="invalid-feedback">{{ $message }}</span> @enderror
                     </div>
 
                     <div class="form-group">
                         <label class="form-label">Nomor Telepon / WhatsApp</label>
-                        <input type="tel" name="no_telepon" maxlength="20" class="form-input @error('no_telepon') is-invalid @enderror" value="{{ old('no_telepon', $pelaku->no_telepon ?? '') }}" placeholder="Contoh: 081234567890">
+                        <input type="tel" id="no_telepon" name="no_telepon" maxlength="20" class="form-input @error('no_telepon') is-invalid @enderror" value="{{ old('no_telepon', $pelaku->no_telepon ?? '') }}" placeholder="Contoh: 081234567890">
                         @error('no_telepon') <span class="invalid-feedback">{{ $message }}</span> @enderror
                     </div>
                 </div>
@@ -1160,7 +1162,7 @@
                 <div class="form-grid-2">
                     <div class="form-group">
                         <label class="form-label">Alamat Usaha</label>
-                        <input type="text" name="alamat" class="form-input @error('alamat') is-invalid @enderror" value="{{ old('alamat', $pelaku->alamat ?? '') }}" placeholder="Jl. Raya No. XX, Kecamatan">
+                        <input type="text" id="alamat" name="alamat" class="form-input @error('alamat') is-invalid @enderror" value="{{ old('alamat', $pelaku->alamat ?? '') }}" placeholder="Jl. Raya No. XX, Kecamatan">
                         @error('alamat') <span class="invalid-feedback">{{ $message }}</span> @enderror
                     </div>
 
@@ -1525,6 +1527,129 @@
         setupDropdownLainnya('kota_provinsi_select', 'kota_provinsi_custom_wrap', 'kota_provinsi_custom');
         setupDropdownLainnya('jenis_usaha_select', 'jenis_usaha_custom_wrap', 'jenis_usaha_custom');
         setupDropdownLainnya('jenis_produk_select', 'jenis_produk_custom_wrap', 'jenis_produk_custom');
+
+        const businessNameInput = document.getElementById('nama_usaha');
+        const businessLookupStatus = document.getElementById('business_profile_lookup_status');
+        let businessLookupTimer = null;
+        let businessLookupSequence = 0;
+        let matchedBusinessName = '';
+
+        function normalizedBusinessName(value) {
+            return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+        }
+
+        function clearBusinessProfileFields() {
+            ['nama_penanggung_jawab', 'nib', 'email', 'no_telepon', 'alamat'].forEach(function (id) {
+                const field = document.getElementById(id);
+                if (field) field.value = '';
+            });
+            ['skala_usaha', 'kota_provinsi_select', 'jenis_usaha_select'].forEach(function (id) {
+                const field = document.getElementById(id);
+                if (field) field.value = '';
+            });
+            ['kota_provinsi_custom', 'jenis_usaha_custom'].forEach(function (id) {
+                const field = document.getElementById(id);
+                if (field) field.value = '';
+            });
+            ['kota_provinsi_custom_wrap', 'jenis_usaha_custom_wrap'].forEach(function (id) {
+                const wrapper = document.getElementById(id);
+                if (wrapper) wrapper.style.display = 'none';
+            });
+        }
+
+        function fillProfileChoice(selectId, value, customWrapId, customInputId) {
+            const select = document.getElementById(selectId);
+            if (!select) return;
+
+            const optionExists = Array.from(select.options).some(function (option) {
+                return option.value === value;
+            });
+            const customWrap = customWrapId ? document.getElementById(customWrapId) : null;
+            const customInput = customInputId ? document.getElementById(customInputId) : null;
+
+            if (optionExists && value !== 'Lainnya') {
+                select.value = value;
+                if (customInput) customInput.value = '';
+                if (customWrap) customWrap.style.display = 'none';
+            } else if (value) {
+                select.value = 'Lainnya';
+                if (customInput) customInput.value = value === 'Lainnya' ? '' : value;
+                if (customWrap) customWrap.style.display = 'block';
+            } else {
+                select.value = '';
+                if (customInput) customInput.value = '';
+                if (customWrap) customWrap.style.display = 'none';
+            }
+        }
+
+        function fillBusinessProfile(profile) {
+            const fields = {
+                nama_penanggung_jawab: profile.nama_penanggung_jawab,
+                nib: profile.nib,
+                email: profile.email,
+                no_telepon: profile.no_telepon,
+                alamat: profile.alamat
+            };
+            Object.keys(fields).forEach(function (id) {
+                const field = document.getElementById(id);
+                if (field) field.value = fields[id] || '';
+            });
+
+            fillProfileChoice('skala_usaha', profile.skala_usaha || '');
+            fillProfileChoice('jenis_usaha_select', profile.jenis_usaha || '', 'jenis_usaha_custom_wrap', 'jenis_usaha_custom');
+            fillProfileChoice('kota_provinsi_select', profile.kota_provinsi || '', 'kota_provinsi_custom_wrap', 'kota_provinsi_custom');
+            matchedBusinessName = normalizedBusinessName(profile.nama_usaha || '');
+            businessLookupStatus.textContent = 'Profil usaha ditemukan dan identitasnya terisi. Silakan isi data produk untuk pengajuan baru.';
+        }
+
+        async function lookupBusinessProfile(name, sequence) {
+            try {
+                const url = new URL(@json(route('admin.pengajuan.lookup-business')), window.location.origin);
+                url.searchParams.set('nama_usaha', name);
+                const response = await fetch(url.toString(), {
+                    headers: { Accept: 'application/json' },
+                    credentials: 'same-origin'
+                });
+                if (!response.ok) {
+                    throw new Error('Pencarian profil usaha gagal dengan status ' + response.status);
+                }
+
+                const result = await response.json();
+                if (sequence !== businessLookupSequence || normalizedBusinessName(businessNameInput.value) !== normalizedBusinessName(name)) {
+                    return;
+                }
+                if (result.found) {
+                    fillBusinessProfile(result.profile);
+                }
+            } catch (error) {
+                if (sequence === businessLookupSequence) {
+                    businessLookupStatus.textContent = 'Profil usaha gagal dicari. Silakan coba lagi.';
+                }
+                console.error(error);
+            }
+        }
+
+        if (businessNameInput && businessLookupStatus && !@json($isEdit ?? false)) {
+            businessNameInput.addEventListener('input', function () {
+                const currentName = this.value;
+                if (matchedBusinessName && normalizedBusinessName(currentName) !== matchedBusinessName) {
+                    clearBusinessProfileFields();
+                    matchedBusinessName = '';
+                    businessLookupStatus.textContent = '';
+                }
+                if (!matchedBusinessName) {
+                    businessLookupStatus.textContent = '';
+                }
+
+                clearTimeout(businessLookupTimer);
+                const sequence = ++businessLookupSequence;
+                if (currentName.trim().length < 2) return;
+
+                businessLookupTimer = setTimeout(function () {
+                    lookupBusinessProfile(currentName.trim(), sequence);
+                }, 400);
+            });
+        }
 
         // Manajemen Daftar Bahan Dinamis
         const bahanContainer = document.getElementById('bahanRowsContainer');

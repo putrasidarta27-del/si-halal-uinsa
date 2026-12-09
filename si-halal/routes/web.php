@@ -56,6 +56,7 @@ Route::middleware(['auth', 'role:Admin LPH'])->group(function () {
     Route::get('/admin/pengajuan', [PengajuanController::class, 'index'])->name('admin.pengajuan');
     Route::get('/admin/pengajuan/tambah', [PengajuanController::class, 'create'])->name('admin.pengajuan.create');
     Route::post('/admin/pengajuan', [PengajuanController::class, 'store'])->name('admin.pengajuan.store');
+    Route::get('/admin/pengajuan/lookup-business', [PengajuanController::class, 'lookupBusinessProfile'])->name('admin.pengajuan.lookup-business');
     Route::get('/admin/pengajuan/{id}/berhasil', [PengajuanController::class, 'success'])->name('admin.pengajuan.success');
     Route::get('/admin/pengajuan/{id}/edit', [PengajuanController::class, 'edit'])->name('admin.pengajuan.edit');
     Route::put('/admin/pengajuan/{id}', [PengajuanController::class, 'update'])->name('admin.pengajuan.update');
